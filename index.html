@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ChatWithUs - Beta version 2.9</title>
+  <title>ChatWithUs - Beta version 3.0</title>
   <style>
     body { font-family: sans-serif; max-width: 780px; margin: 20px auto; padding: 10px; background: #1e1e2e; color: #cdd6f4; }
     .header, .profile, .chat-header, .row, .list-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .badge { background: #45475a; color: #a6e3a1; font-size: 0.75em; font-weight: bold; padding: 4px 10px; border-radius: 12px; }
-    .layout { display: grid; grid-template-columns: 240px 1fr; gap: 12px; margin-top: 10px; }
+    .layout { display: grid; grid-template-columns: 250px 1fr; gap: 12px; margin-top: 10px; }
     @media (max-width: 640px) { .layout { grid-template-columns: 1fr; } }
     .box { background: #313244; padding: 12px; border-radius: 10px; margin-bottom: 10px; }
     .chat-header { background: #181825; padding: 8px 12px; border-radius: 8px; margin-bottom: 8px; border: 1px solid #45475a; }
@@ -33,7 +33,7 @@
     .btn-green { background: #a6e3a1; }
     .btn-red { background: #f38ba8; }
     .btn-yellow { background: #f9e2af; }
-    .btn-sm { padding: 5px 10px; font-size: 0.82em; }
+    .btn-sm { padding: 4px 8px; font-size: 0.8em; }
     .list-item { background: #45475a; padding: 7px 9px; border-radius: 6px; margin-top: 6px; font-size: 0.85em; cursor: pointer; }
     .list-item.active { background: #585b70; border-left: 3px solid #89b4fa; }
     .title { font-size: 0.8em; text-transform: uppercase; color: #a6adc8; font-weight: bold; }
@@ -43,7 +43,7 @@
 <body>
   <div class="header">
     <h2 style="margin:0">ChatWithUs</h2>
-    <span class="badge">Beta version 2.9</span>
+    <span class="badge">Beta version 3.0</span>
   </div>
 
   <div id="login-box" class="box">
@@ -87,15 +87,21 @@
           <div class="title">Saved Contacts</div>
           <div id="contacts-list"></div>
         </div>
+        <div class="box">
+          <div class="title">Blocked Users</div>
+          <div id="blocked-list"></div>
+        </div>
       </div>
 
       <div>
         <div class="chat-header">
           <strong id="current-chat-title">🌐 Group Room (Everyone)</strong>
-          <button class="btn-green btn-sm" onclick="callCurrentChat()">📹 FaceTime</button>
+          <div class="row">
+            <button id="block-chat-btn" class="btn-red btn-sm hidden" onclick="blockCurrentUser()">🚫 Block</button>
+            <button class="btn-green btn-sm" onclick="callCurrentChat()">📹 FaceTime</button>
+          </div>
         </div>
 
-        <!-- Video Call Box + Controls right underneath the cameras -->
         <div id="video-box" class="hidden">
           <div id="video-stage">
             <div class="vid-wrap">
