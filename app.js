@@ -3,6 +3,8 @@ const connections = {}, activeCalls = {}, peerAvatars = {};
 let myTag = localStorage.getItem("cwu_tag") || "";
 let myCustomPic = localStorage.getItem("cwu_pic") || "";
 let contacts = JSON.parse(localStorage.getItem("cwu_contacts") || "[]");
+let activeChat = "group"; // "group" or a friend's tag like "alex#1234"
+const chatLogs = { group: [] }; // Stores separate message history per chat
 const PREFIX = "chatwithus-app-";
 
 const statusMsg = document.getElementById("status-msg");
@@ -39,54 +41,60 @@ function getAvatar(sender) {
 const toId = (t) => PREFIX + t.toLowerCase().replace("#", "-");
 const toTag = (id) => id.replace(PREFIX, "").replace("-", "#");
 
-function uploadAvatar(e) {
-  const file = e.target.files[0];
+// Direct file input listener for profile picture
+document.getElementById("pic-input").addEventListener("change", function () {
+  const file = this.files[0];
   if (!file) return;
-  const objUrl = URL.createObjectURL(file);
-  const img = new Image();
-  img.onload = () => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 100; canvas.height = 100;
-    const ctx = canvas.getContext("2d");
-    const min = Math.min(img.width, img.height);
-    ctx.drawImage(img, (img.width - min) / 2, (img.height - min) / 2, min, min, 0, 0, 100, 100);
-    myCustomPic = canvas.toDataURL("image/jpeg", 0.75);
-    URL.revokeObjectURL(objUrl);
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    const img = new Image();
+    img.onload = function () {
+      const canvas = document.createElement("canvas");
+      canvas.width = 96; canvas.height = 96;
+      const ctx = canvas.getContext("2d");
+      const min = Math.min(img.width, img.height);
+      ctx.drawImage(img, (img.width - min) / 2, (img.height - min) / 2, min, min, 0, 0, 96, 96);
+      myCustomPic = canvas.toDataURL("image/jpeg", 0.7);
+      try { localStorage.setItem("cwu_pic", myCustomPic); } catch (err) {}
+      document.getElementById("my-avatar").src = myCustomPic;
+      renderChatWindow();
+      Object.values(connections).forEach((c) => { if (c.open) c.send({ type: "avatar", pic: myCustomPic }); });
+      pushLog("group", { sys: true, text: "Profile picture updated!" });
+    };
+    img.onerror = () => alert("Image could not be read. Try a PNG or JPG file.");
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+});
 
-    try {
-      localStorage.setItem("cwu_pic", myCustomPic);
-    } catch (err) {
-      alert("Image was too big to save permanently, but it works for this session!");
+function pushLog(chatId, entry) {
+  if (!chatLogs[chatId]) chatLogs[chatId] = [];
+  chatLogs[chatId].push(entry);
+  if (activeChat === chatId) renderChatWindow();
+}
+
+function renderChatWindow() {
+  messagesDiv.innerHTML = "";
+  const list = chatLogs[activeChat] || [];
+  list.forEach((m) => {
+    const d = document.createElement("div");
+    if (m.sys) {
+      d.className = "sys";
+      d.textContent = m.text;
+    } else {
+      d.className = "msg";
+      d.innerHTML = `<img src="${getAvatar(m.sender)}"><div class="msg-content"><div class="msg-name">${m.sender}</div><div>${m.text.replace(/</g,"&lt;")}</div></div>`;
     }
-
-    document.getElementById("my-avatar").src = myCustomPic;
-    document.querySelectorAll(`.avatar-of-${myTag.replace("#", "-")}`).forEach((el) => el.src = myCustomPic);
-    Object.values(connections).forEach((c) => { if (c.open) c.send({ type: "avatar", pic: myCustomPic }); });
-    sysMsg("Profile picture updated!");
-    e.target.value = "";
-  };
-  img.onerror = () => {
-    URL.revokeObjectURL(objUrl);
-    alert("Could not load that image file! Try a regular JPG or PNG.");
-  };
-  img.src = objUrl;
-}
-
-function sysMsg(txt) {
-  const d = document.createElement("div");
-  d.className = "sys";
-  d.textContent = txt;
-  messagesDiv.appendChild(d);
+    messagesDiv.appendChild(d);
+  });
   messagesDiv.scrollTop = messagesDiv.scrollHeight;
 }
 
-function chatMsg(sender, txt) {
-  const d = document.createElement("div");
-  d.className = "msg";
-  const cls = "avatar-of-" + sender.replace("#", "-");
-  d.innerHTML = `<img class="${cls}" src="${getAvatar(sender)}"><div class="msg-content"><div class="msg-name">${sender}</div><div>${txt.replace(/</g,"&lt;")}</div></div>`;
-  messagesDiv.appendChild(d);
-  messagesDiv.scrollTop = messagesDiv.scrollHeight;
+function switchChat(chatId) {
+  activeChat = chatId;
+  document.getElementById("current-chat-title").textContent = chatId === "group" ? "Group Room (Everyone)" : `Direct Chat: ${chatId}`;
+  renderMessagesList();
+  renderChatWindow();
 }
 
 function registerUser() {
@@ -107,15 +115,16 @@ function startSession(tag) {
     document.getElementById("chat-area").classList.remove("hidden");
     document.getElementById("my-name").textContent = tag;
     document.getElementById("my-avatar").src = getAvatar(tag);
-    sysMsg(`Online as ${tag}!`);
+    pushLog("group", { sys: true, text: `Online as ${tag}!` });
     renderContacts();
-    renderPeers();
+    renderMessagesList();
   });
 
   peer.on("error", (e) => { startBtn.disabled = false; statusMsg.textContent = "Error: " + e.type; });
   peer.on("connection", setupConn);
   peer.on("call", async (call) => {
-    if (!confirm(`Incoming call from ${toTag(call.peer)}. Answer?`)) return call.close();
+    const caller = toTag(call.peer);
+    if (!confirm(`📞 Incoming call from ${caller}. Answer?`)) return call.close();
     localStream = localStream || await navigator.mediaDevices.getUserMedia({ audio: true });
     call.answer(localStream);
     setupCall(call);
@@ -124,9 +133,10 @@ function startSession(tag) {
 
 function connectToFriend(target) {
   const tag = (target || document.getElementById("friend-username").value).trim().toLowerCase();
-  if (!tag.includes("#") || tag === myTag || connections[tag]?.open) return;
+  if (!tag.includes("#") || tag === myTag) return;
+  if (connections[tag]?.open) return switchChat(tag);
   document.getElementById("friend-username").value = "";
-  sysMsg(`Connecting to ${tag}...`);
+  pushLog("group", { sys: true, text: `Connecting to ${tag}...` });
   setupConn(peer.connect(toId(tag)));
 }
 
@@ -134,31 +144,43 @@ function setupConn(conn) {
   const tag = toTag(conn.peer);
   conn.on("open", () => {
     connections[tag] = conn;
+    if (!chatLogs[tag]) chatLogs[tag] = [];
     if (!contacts.includes(tag)) {
       contacts.push(tag);
       localStorage.setItem("cwu_contacts", JSON.stringify(contacts));
       renderContacts();
     }
-    renderPeers();
-    sysMsg(`${tag} joined!`);
-    conn.send({ type: "peers", peers: Object.keys(connections) });
+    renderMessagesList();
+    pushLog("group", { sys: true, text: `${tag} is online!` });
     if (myCustomPic) conn.send({ type: "avatar", pic: myCustomPic });
   });
   conn.on("data", (d) => {
-    if (d.type === "chat") chatMsg(d.name, d.text);
-    if (d.type === "avatar") {
-      peerAvatars[tag] = d.pic;
-      document.querySelectorAll(`.avatar-of-${tag.replace("#", "-")}`).forEach((el) => el.src = d.pic);
-    }
-    if (d.type === "peers") d.peers.forEach((p) => { if (p !== myTag && !connections[p]) connectToFriend(p); });
+    if (d.type === "group-chat") pushLog("group", { sender: d.name, text: d.text });
+    if (d.type === "dm-chat") pushLog(tag, { sender: d.name, text: d.text });
+    if (d.type === "avatar") { peerAvatars[tag] = d.pic; renderChatWindow(); }
   });
-  conn.on("close", () => { delete connections[tag]; renderPeers(); sysMsg(`${tag} left.`); });
+  conn.on("close", () => {
+    delete connections[tag];
+    renderMessagesList();
+    pushLog("group", { sys: true, text: `${tag} disconnected.` });
+  });
 }
 
-async function startCall(tag) {
-  localStream = localStream || await navigator.mediaDevices.getUserMedia({ audio: true });
-  sysMsg(`Calling ${tag}...`);
-  setupCall(peer.call(toId(tag), localStream));
+// Phone Button Logic
+async function callCurrentChat() {
+  const targets = activeChat === "group" ? Object.keys(connections).filter((t) => connections[t].open) : [activeChat];
+  if (!targets.length || (activeChat !== "group" && !connections[activeChat]?.open)) {
+    return alert("Connect with a friend first before calling!");
+  }
+  try {
+    localStream = localStream || await navigator.mediaDevices.getUserMedia({ audio: true });
+    targets.forEach((tag) => {
+      pushLog(activeChat, { sys: true, text: `📞 Calling ${tag}...` });
+      setupCall(peer.call(toId(tag), localStream));
+    });
+  } catch (err) {
+    alert("Microphone blocked or unavailable!");
+  }
 }
 
 function setupCall(call) {
@@ -170,7 +192,7 @@ function setupCall(call) {
     let a = document.getElementById("aud-" + tag) || document.createElement("audio");
     a.id = "aud-" + tag; a.autoplay = true; a.srcObject = stream;
     document.getElementById("audio-container").appendChild(a);
-    sysMsg(`Voice connected with ${tag}!`);
+    pushLog(activeChat, { sys: true, text: `📞 Connected with ${tag}!` });
   });
   call.on("close", () => {
     delete activeCalls[tag];
@@ -188,6 +210,16 @@ function endCall() {
   localStream = null;
 }
 
+function renderMessagesList() {
+  const el = document.getElementById("messages-list");
+  const onlinePeers = Object.keys(connections).filter((t) => connections[t].open);
+  let html = `<div class="list-item ${activeChat === 'group' ? 'active' : ''}" onclick="switchChat('group')"><span>🌐 Group Room (${onlinePeers.length})</span></div>`;
+  onlinePeers.forEach((t) => {
+    html += `<div class="list-item ${activeChat === t ? 'active' : ''}" onclick="switchChat('${t}')"><span>💬 ${t}</span></div>`;
+  });
+  el.innerHTML = html;
+}
+
 function renderContacts() {
   const el = document.getElementById("contacts-list");
   el.innerHTML = contacts.length ? contacts.map((t) => `<div class="list-item"><span>${t}</span><div><button class="btn-sm btn-green" onclick="connectToFriend('${t}')">+</button> <button class="btn-sm btn-red" onclick="removeContact('${t}')">x</button></div></div>`).join("") : "<small style='color:#a6adc8'>None yet</small>";
@@ -199,21 +231,25 @@ function removeContact(t) {
   renderContacts();
 }
 
-function renderPeers() {
-  const list = Object.keys(connections);
-  document.getElementById("room-count").textContent = list.length;
-  document.getElementById("active-peers").innerHTML = list.length ? list.map((t) => `<div class="list-item"><span>${t}</span><button class="btn-sm btn-green" onclick="startCall('${t}')">Call</button></div>`).join("") : "<small style='color:#a6adc8'>Empty</small>";
-}
-
 function copyTag() { navigator.clipboard.writeText(myTag); alert("Copied " + myTag); }
 function resetProfile() { if (confirm("Reset name and pic?")) { localStorage.removeItem("cwu_tag"); localStorage.removeItem("cwu_pic"); location.reload(); } }
 
 document.getElementById("chat-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const text = document.getElementById("text").value.trim();
-  const active = Object.values(connections).filter((c) => c.open);
-  if (!active.length) return sysMsg("Add a friend first!");
-  active.forEach((c) => c.send({ type: "chat", name: myTag, text }));
-  chatMsg(myTag, text);
-  document.getElementById("text").value = "";
+  if (!text) return;
+
+  if (activeChat === "group") {
+    const active = Object.values(connections).filter((c) => c.open);
+    if (!active.length) return pushLog("group", { sys: true, text: "Add a friend first!" });
+Use code with caution.
+active.forEach((c) => c.send({ type: "group-chat", name: myTag, text }));
+pushLog("group", { sender: myTag, text });
+} else {
+const conn = connections[activeChat];
+if (!conn || !conn.open) return pushLog(activeChat, { sys: true, text: "Friend is offline." });
+conn.send({ type: "dm-chat", name: myTag, text });
+pushLog(activeChat, { sender: myTag, text });
+}
+document.getElementById("text").value = "";
 });
