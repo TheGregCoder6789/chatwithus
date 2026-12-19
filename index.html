@@ -3,226 +3,99 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ChatWithUs - Beta version 1.7</title>
+  <title>ChatWithUs - Beta version 1.9</title>
   <style>
-    body { font-family: sans-serif; max-width: 500px; margin: 20px auto; padding: 10px; background: #1e1e2e; color: #cdd6f4; }
-    .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-    .header h2 { margin: 0; }
-    .version-badge { background: #45475a; color: #a6e3a1; font-size: 0.75em; font-weight: bold; padding: 4px 10px; border-radius: 12px; }
+    body { font-family: sans-serif; max-width: 720px; margin: 20px auto; padding: 10px; background: #1e1e2e; color: #cdd6f4; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .badge { background: #45475a; color: #a6e3a1; font-size: 0.75em; font-weight: bold; padding: 4px 10px; border-radius: 12px; }
+    .layout { display: grid; grid-template-columns: 220px 1fr; gap: 12px; }
+    @media (max-width: 600px) { .layout { grid-template-columns: 1fr; } }
     .box { background: #313244; padding: 12px; border-radius: 10px; margin-bottom: 10px; }
     #messages { border: 1px solid #45475a; background: #181825; height: 320px; overflow-y: auto; padding: 12px; border-radius: 10px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 10px; }
     .msg { display: flex; align-items: center; gap: 10px; }
-    .msg img { width: 36px; height: 36px; border-radius: 50%; background: #45475a; }
+    .msg img { width: 34px; height: 34px; border-radius: 50%; background: #45475a; }
     .msg-content { background: #313244; padding: 8px 12px; border-radius: 10px; }
-    .msg-name { font-size: 0.8em; color: #89b4fa; font-weight: bold; margin-bottom: 2px; }
-    .sys { color: #a6adc8; font-style: italic; font-size: 0.9em; text-align: center; }
-    input, button { padding: 9px; border-radius: 6px; border: none; font-size: 0.95em; }
+    .msg-name { font-size: 0.78em; color: #89b4fa; font-weight: bold; }
+    .sys { color: #a6adc8; font-style: italic; font-size: 0.85em; text-align: center; }
+    input, button { padding: 8px 10px; border-radius: 6px; border: none; font-size: 0.9em; }
     input { background: #45475a; color: white; }
     button { background: #89b4fa; color: #11111b; font-weight: bold; cursor: pointer; }
-    button:hover { background: #b4befe; }
-    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-green { background: #a6e3a1; }
+    .btn-red { background: #f38ba8; }
+    .btn-sm { padding: 4px 8px; font-size: 0.8em; }
     .row { display: flex; gap: 6px; margin-top: 6px; }
-    .row input { flex: 1; }
-    .profile { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .row input { flex: 1; min-width: 0; }
+    .profile { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .profile-left { display: flex; align-items: center; gap: 10px; }
-    .profile img { width: 42px; height: 42px; border-radius: 50%; background: #45475a; }
+    .profile img { width: 40px; height: 40px; border-radius: 50%; background: #45475a; }
+    .list-item { display: flex; justify-content: space-between; align-items: center; background: #45475a; padding: 6px 8px; border-radius: 6px; margin-top: 6px; font-size: 0.85em; }
+    .title { font-size: 0.8em; text-transform: uppercase; color: #a6adc8; font-weight: bold; }
     .hidden { display: none; }
   </style>
 </head>
 <body>
   <div class="header">
-    <h2>ChatWithUs</h2>
-    <span class="version-badge">Beta version 1.7</span>
+    <h2 style="margin:0">ChatWithUs</h2>
+    <span class="badge">Beta version 1.9</span>
   </div>
 
-  <!-- Step 1: Pick Username -->
   <div id="login-box" class="box">
-    <div>Pick a display name (we'll add a unique #tag):</div>
+    <div>Pick a display name (saved on this device):</div>
     <div class="row">
       <input id="username-input" placeholder="e.g. greg" maxlength="16" />
       <button id="start-btn" onclick="registerUser()" disabled>Start</button>
     </div>
-    <div id="status-msg" style="color: #f38ba8; font-size: 0.85em; margin-top: 6px;">Loading chat library...</div>
+    <div id="status-msg" style="color:#f38ba8; font-size:0.85em; margin-top:6px;">Loading chat library...</div>
   </div>
 
-  <!-- Step 2: Chat Screen -->
   <div id="chat-area" class="hidden">
-    <div class="box">
-      <div class="profile">
-        <div class="profile-left">
-          <img id="my-avatar" src="" alt="avatar" />
-          <div>
-            <div>Your Tag: <strong id="my-name"></strong></div>
-            <small style="color: #a6adc8;">Send this exact tag to your friend</small>
-          </div>
+    <div class="box profile">
+      <div class="profile-left">
+        <img id="my-avatar" src="" alt="avatar" />
+        <div>
+          <div>You: <strong id="my-name"></strong></div>
+          <small id="call-status" style="color:#a6e3a1;">Ready</small>
         </div>
-        <button onclick="copyTag()">Copy</button>
       </div>
-      <div class="row">
-        <input id="friend-username" placeholder="Friend's tag (e.g. alex#1234)" />
-        <button onclick="connectToFriend()">Connect</button>
+      <div style="display:flex; gap:6px;">
+        <button class="btn-sm" onclick="copyTag()">Copy Tag</button>
+        <button id="hangup-btn" class="btn-sm btn-red hidden" onclick="endCall()">Hang Up</button>
+        <button class="btn-sm btn-red" onclick="resetProfile()">Reset</button>
       </div>
     </div>
 
-    <div id="messages"></div>
+    <div class="layout">
+      <div>
+        <div class="box">
+          <div class="title">Add to Group / Call</div>
+          <div class="row">
+            <input id="friend-username" placeholder="alex#1234" />
+            <button onclick="connectToFriend()">+</button>
+          </div>
+          <div style="margin-top:10px;">
+            <div class="title">Active Room (<span id="room-count">0</span>)</div>
+            <div id="active-peers"></div>
+          </div>
+        </div>
+        <div class="box">
+          <div class="title">Saved Contacts</div>
+          <div id="contacts-list"></div>
+        </div>
+      </div>
 
-    <form id="chat-form" class="row">
-      <input id="text" placeholder="Type a message..." required />
-      <button type="submit">Send</button>
-    </form>
+      <div>
+        <div id="messages"></div>
+        <form id="chat-form" class="row">
+          <input id="text" placeholder="Message everyone in room..." required />
+          <button type="submit">Send</button>
+        </form>
+      </div>
+    </div>
   </div>
 
-  <script>
-    let peer = null;
-    let conn = null;
-    let myDisplayTag = "";
-    const PREFIX = "chatwithus-app-";
-
-    const messagesDiv = document.getElementById("messages");
-    const form = document.getElementById("chat-form");
-    const statusMsg = document.getElementById("status-msg");
-    const startBtn = document.getElementById("start-btn");
-
-    // 3 backup sources for PeerJS in case one is blocked
-    const cdnSources = [
-      ["https:/", "cdn.jsdelivr.net", "npm", "peerjs@1.5.4", "dist", "peerjs.min.js"].join("/"),
-      ["https:/", "https://cloudflare.com", "ajax", "libs", "peerjs", "1.5.4", "peerjs.min.js"].join("/"),
-      ["https:/", "unpkg.com", "peerjs@1.5.4", "dist", "peerjs.min.js"].join("/")
-    ];
-
-    function loadPeerScript(index) {
-      if (index >= cdnSources.length) {
-        statusMsg.textContent = "All chat servers are blocked on this Wi-Fi/device.";
-        return;
-      }
-      const script = document.createElement("script");
-      script.src = cdnSources[index];
-      script.onload = () => {
-        statusMsg.textContent = "";
-        startBtn.disabled = false;
-      };
-      script.onerror = () => {
-        loadPeerScript(index + 1);
-      };
-      document.head.appendChild(script);
-    }
-
-    loadPeerScript(0);
-
-    function getAvatarUrl(name) {
-      const host = "api." + "dicebear.com";
-      return `https://${host}/9.x/pixel-art/svg?seed=${encodeURIComponent(name)}`;
-    }
-
-    function addSystemMessage(text) {
-      const div = document.createElement("div");
-      div.className = "sys";
-      div.textContent = text;
-      messagesDiv.appendChild(div);
-      messagesDiv.scrollTop = messagesDiv.scrollHeight;
-    }
-
-    function addChatMessage(sender, text) {
-      const div = document.createElement("div");
-      div.className = "msg";
-      div.innerHTML = `
-        <img src="${getAvatarUrl(sender)}" alt="${sender}" />
-        <div class="msg-content">
-          <div class="msg-name">${sender}</div>
-          <div>${text.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</div>
-        </div>
-      `;
-      messagesDiv.appendChild(div);
-      messagesDiv.scrollTop = messagesDiv.scrollHeight;
-    }
-
-    function tagToPeerId(tag) {
-      return PREFIX + tag.toLowerCase().replace("#", "-");
-    }
-
-    function registerUser() {
-      const raw = document.getElementById("username-input").value.trim().toLowerCase();
-      const cleanName = raw.replace(/[^a-z0-9_]/g, "");
-      if (!cleanName) {
-        statusMsg.textContent = "Please enter a name using letters or numbers!";
-        return;
-      }
-
-      statusMsg.textContent = "Connecting...";
-      startBtn.disabled = true;
-
-      const randomTag = Math.floor(1000 + Math.random() * 9000);
-      myDisplayTag = `${cleanName}#${randomTag}`;
-
-      peer = new Peer(tagToPeerId(myDisplayTag));
-
-      peer.on("open", () => {
-        document.getElementById("login-box").classList.add("hidden");
-        document.getElementById("chat-area").classList.remove("hidden");
-        document.getElementById("my-name").textContent = myDisplayTag;
-        document.getElementById("my-avatar").src = getAvatarUrl(myDisplayTag);
-        addSystemMessage(`You are online as ${myDisplayTag}!`);
-      });
-
-      peer.on("error", (err) => {
-        startBtn.disabled = false;
-        if (err.type === "unavailable-id") {
-          registerUser();
-        } else {
-          statusMsg.textContent = "Error: " + err.type;
-        }
-      });
-
-      peer.on("connection", (incomingConn) => {
-        conn = incomingConn;
-        setupConnection();
-      });
-    }
-
-    function connectToFriend() {
-      const friendTag = document.getElementById("friend-username").value.trim().toLowerCase();
-      if (!friendTag.includes("#")) {
-        alert("Make sure to include their #tag (like alex#1234)!");
-        return;
-      }
-      if (friendTag === myDisplayTag) {
-        alert("You can't connect to yourself!");
-        return;
-      }
-      addSystemMessage(`Connecting to ${friendTag}...`);
-      conn = peer.connect(tagToPeerId(friendTag));
-      setupConnection();
-    }
-
-    function setupConnection() {
-      conn.on("open", () => {
-        const friendFormatted = conn.peer.replace(PREFIX, "").replace("-", "#");
-        addSystemMessage(`Connected with ${friendFormatted}!`);
-      });
-      conn.on("data", (data) => {
-        addChatMessage(data.name, data.text);
-      });
-      conn.on("close", () => {
-        addSystemMessage("Friend disconnected.");
-      });
-    }
-
-    function copyTag() {
-      navigator.clipboard.writeText(myDisplayTag);
-      alert(`Copied ${myDisplayTag}!`);
-    }
-
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const text = document.getElementById("text").value.trim();
-      if (!conn || !conn.open) {
-        addSystemMessage("Connect to a friend first!");
-        return;
-      }
-      conn.send({ name: myDisplayTag, text });
-      addChatMessage(myDisplayTag, text);
-      document.getElementById("text").value = "";
-    });
-  </script>
+  <div id="audio-container"></div>
+  <script src="app.js"></script>
 </body>
+
 </html>
