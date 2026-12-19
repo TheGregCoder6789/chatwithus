@@ -77,11 +77,8 @@ function startSession(tag) {
     const caller = toTag(call.peer);
     if (blocked.includes(caller)) return call.close();
     if (!confirm(`📹 Incoming FaceTime from ${caller}. Answer?`)) return call.close();
-    try {
-      await openCamera();
-      call.answer(localStream);
-      setupCall(call);
-    } catch (e) { alert("Error: " + e.name + " - " + e.message); }
+    try { await openCamera(); call.answer(localStream); setupCall(call); }
+    catch (e) { alert("Error: " + e.name + " - " + e.message); }
   });
 }
 
@@ -116,10 +113,7 @@ function setupConn(conn) {
 
 function blockUser(tag) {
   if (!tag || !confirm(`Block ${tag}? They won't be able to message or call you.`)) return;
-  if (!blocked.includes(tag)) {
-    blocked.push(tag);
-    localStorage.setItem("cwu_blocked", JSON.stringify(blocked));
-  }
+  if (!blocked.includes(tag)) { blocked.push(tag); localStorage.setItem("cwu_blocked", JSON.stringify(blocked)); }
   if (connections[tag]) { connections[tag].close(); delete connections[tag]; }
   if (activeCalls[tag]) { activeCalls[tag].close(); delete activeCalls[tag]; $("vid-" + tag)?.remove(); }
   if (!Object.keys(activeCalls).length && localStream) endCall();
@@ -141,9 +135,8 @@ function unblockUser(tag) {
 
 async function openCamera() {
   if (!localStream) {
-    try {
-      localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-    } catch (err) {
+    try { localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true }); }
+    catch (err) {
       localStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: true });
       pushLog(activeChat, { sys: true, text: `Camera unavailable (${err.name}), switched to voice-only.` });
     }
@@ -201,11 +194,7 @@ function setupCall(call) {
       pushLog(activeChat, { sys: true, text: `📹 FaceTime connected with ${tag}!` });
     }
   });
-  call.on("close", () => {
-    delete activeCalls[tag];
-    $("vid-" + tag)?.remove();
-    if (!Object.keys(activeCalls).length) endCall();
-  });
+  call.on("close", () => { delete activeCalls[tag]; $("vid-" + tag)?.remove(); if (!Object.keys(activeCalls).length) endCall(); });
 }
 
 function endCall() {
@@ -226,13 +215,12 @@ function renderMessagesList() {
 }
 
 function renderContacts() {
-  const el = $("contacts-list");
-Use code with caution.
-el.innerHTML = contacts.length ? contacts.map((t) => <div class="list-item"><span>${t}</span><div><button class="btn-sm btn-green" onclick="connectToFriend('${t}')">+</button> <button class="btn-sm btn-yellow" onclick="blockUser('${t}')" title="Block">🚫</button> <button class="btn-sm btn-red" onclick="removeContact('${t}')">x</button></div></div>).join("") : "None yet";
+  $("contacts-list").innerHTML = contacts.length ? contacts.map((t) => `<div class="list-item"><span>${t}</span><div><button class="btn-sm btn-green" onclick="connectToFriend('${t}')">+</button> <button class="btn-sm btn-yellow" onclick="blockUser('${t}')" title="Block">🚫</button> <button class="btn-sm btn-red" onclick="removeContact('${t}')">x</button></div></div>`).join("") : "<small style='color:#a6adc8'>None yet</small>";
 }
+
+Use code with caution.
 function renderBlocked() {
-const el = $("blocked-list");
-el.innerHTML = blocked.length ? blocked.map((t) => <div class="list-item"><span>${t}</span><button class="btn-sm btn-green" onclick="unblockUser('${t}')">Unblock</button></div>).join("") : "No one blocked";
+$("blocked-list").innerHTML = blocked.length ? blocked.map((t) => <div class="list-item"><span>${t}</span><button class="btn-sm btn-green" onclick="unblockUser('${t}')">Unblock</button></div>).join("") : "No one blocked";
 }
 function removeContact(t) { contacts = contacts.filter((c) => c !== t); localStorage.setItem("cwu_contacts", JSON.stringify(contacts)); renderContacts(); }
 function copyTag() { navigator.clipboard.writeText(myTag); alert("Copied " + myTag); }
