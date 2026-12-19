@@ -216,3 +216,9 @@ $("chat-form").onsubmit = (e) => {
     active.forEach((c) => c.send({ type: "group-chat", name: myTag, text }));
     pushLog("group", { sender: myTag, text });
   } else {
+    if (!connections[activeChat]?.open) return pushLog(activeChat, { sys: true, text: "Friend is offline." });
+    connections[activeChat].send({ type: "dm-chat", name: myTag, text });
+    pushLog(activeChat, { sender: myTag, text });
+  }
+  $("text").value = "";
+};
