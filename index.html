@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ChatWithUs - Beta version 2.8</title>
+  <title>ChatWithUs - Beta version 2.9</title>
   <style>
     body { font-family: sans-serif; max-width: 780px; margin: 20px auto; padding: 10px; background: #1e1e2e; color: #cdd6f4; }
     .header, .profile, .chat-header, .row, .list-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -12,8 +12,10 @@
     @media (max-width: 640px) { .layout { grid-template-columns: 1fr; } }
     .box { background: #313244; padding: 12px; border-radius: 10px; margin-bottom: 10px; }
     .chat-header { background: #181825; padding: 8px 12px; border-radius: 8px; margin-bottom: 8px; border: 1px solid #45475a; }
-    #video-stage { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; background: #11111b; padding: 8px; border-radius: 10px; margin-bottom: 8px; border: 1px solid #45475a; }
-    #video-stage.hidden { display: none; }
+    #video-box { background: #11111b; padding: 8px; border-radius: 10px; margin-bottom: 8px; border: 1px solid #45475a; }
+    #video-box.hidden { display: none; }
+    #video-stage { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+    .call-controls { display: flex; justify-content: center; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid #313244; }
     .vid-wrap { position: relative; background: #181825; border-radius: 8px; overflow: hidden; aspect-ratio: 4/3; }
     .vid-wrap video { width: 100%; height: 100%; object-fit: cover; display: block; }
     .vid-label { position: absolute; bottom: 6px; left: 6px; background: rgba(17,17,27,0.75); padding: 2px 6px; border-radius: 4px; font-size: 0.75em; }
@@ -31,7 +33,7 @@
     .btn-green { background: #a6e3a1; }
     .btn-red { background: #f38ba8; }
     .btn-yellow { background: #f9e2af; }
-    .btn-sm { padding: 4px 8px; font-size: 0.8em; }
+    .btn-sm { padding: 5px 10px; font-size: 0.82em; }
     .list-item { background: #45475a; padding: 7px 9px; border-radius: 6px; margin-top: 6px; font-size: 0.85em; cursor: pointer; }
     .list-item.active { background: #585b70; border-left: 3px solid #89b4fa; }
     .title { font-size: 0.8em; text-transform: uppercase; color: #a6adc8; font-weight: bold; }
@@ -41,7 +43,7 @@
 <body>
   <div class="header">
     <h2 style="margin:0">ChatWithUs</h2>
-    <span class="badge">Beta version 2.8</span>
+    <span class="badge">Beta version 2.9</span>
   </div>
 
   <div id="login-box" class="box">
@@ -62,10 +64,7 @@
           <small id="call-status" style="color:#a6e3a1;">Ready</small>
         </div>
       </div>
-      <div class="row" style="flex-wrap:wrap">
-        <button id="mic-btn" class="btn-sm btn-yellow hidden" onclick="toggleMic()">🎤 Mute</button>
-        <button id="cam-btn" class="btn-sm btn-yellow hidden" onclick="toggleCam()">📷 Cam Off</button>
-        <button id="hangup-btn" class="btn-sm btn-red hidden" onclick="endCall()">End FaceTime</button>
+      <div class="row">
         <button class="btn-sm" onclick="copyTag()">Copy Tag</button>
         <button class="btn-sm btn-red" onclick="resetProfile()">Reset</button>
       </div>
@@ -96,10 +95,18 @@
           <button class="btn-green btn-sm" onclick="callCurrentChat()">📹 FaceTime</button>
         </div>
 
-        <div id="video-stage" class="hidden">
-          <div class="vid-wrap">
-            <video id="my-video" autoplay muted playsinline></video>
-            <span class="vid-label" id="my-vid-label">You</span>
+        <!-- Video Call Box + Controls right underneath the cameras -->
+        <div id="video-box" class="hidden">
+          <div id="video-stage">
+            <div class="vid-wrap">
+              <video id="my-video" autoplay muted playsinline></video>
+              <span class="vid-label" id="my-vid-label">You</span>
+            </div>
+          </div>
+          <div class="call-controls">
+            <button id="mic-btn" class="btn-sm btn-yellow" onclick="toggleMic()">🎤 Mute Mic</button>
+            <button id="cam-btn" class="btn-sm btn-yellow" onclick="toggleCam()">📷 Turn Off Cam</button>
+            <button class="btn-sm btn-red" onclick="endCall()">End FaceTime</button>
           </div>
         </div>
 
