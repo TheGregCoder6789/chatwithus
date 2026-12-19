@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ChatWithUs - Beta version 1.5</title>
-  <script src="https://unpkg.com"></script>
+  <title>ChatWithUs - Beta version 1.6</title>
   <style>
     body { font-family: sans-serif; max-width: 500px; margin: 20px auto; padding: 10px; background: #1e1e2e; color: #cdd6f4; }
     .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
@@ -33,7 +32,7 @@
 <body>
   <div class="header">
     <h2>ChatWithUs</h2>
-    <span class="version-badge">Beta version 1.5</span>
+    <span class="version-badge">Beta version 1.6</span>
   </div>
 
   <!-- Step 1: Pick Username -->
@@ -43,7 +42,7 @@
       <input id="username-input" placeholder="e.g. greg" maxlength="16" />
       <button id="start-btn" onclick="registerUser()">Start</button>
     </div>
-    <div id="status-msg" style="color: #f38ba8; font-size: 0.85em; margin-top: 6px;"></div>
+    <div id="status-msg" style="color: #f38ba8; font-size: 0.85em; margin-top: 6px;">Loading chat library...</div>
   </div>
 
   <!-- Step 2: Chat Screen -->
@@ -82,10 +81,24 @@
     const messagesDiv = document.getElementById("messages");
     const form = document.getElementById("chat-form");
     const statusMsg = document.getElementById("status-msg");
+    const startBtn = document.getElementById("start-btn");
+
+    // Load PeerJS dynamically so the URL never gets cut off
+    startBtn.disabled = true;
+    const peerScript = document.createElement("script");
+    peerScript.src = ["https:/", "unpkg.com", "peerjs@1.5.4", "dist", "peerjs.min.js"].join("/");
+    peerScript.onload = () => {
+      statusMsg.textContent = "";
+      startBtn.disabled = false;
+    };
+    peerScript.onerror = () => {
+      statusMsg.textContent = "Failed to load PeerJS. Try refreshing the page.";
+    };
+    document.head.appendChild(peerScript);
 
     function getAvatarUrl(name) {
-      const base = "https://dicebear.com";
-      return base + "/9.x/pixel-art/svg?seed=" + encodeURIComponent(name);
+      const base = ["https:/", "https://dicebear.com", "9.x", "pixel-art", "svg"].join("/");
+      return `${base}?seed=${encodeURIComponent(name)}`;
     }
 
     function addSystemMessage(text) {
@@ -122,13 +135,8 @@
         return;
       }
 
-      if (typeof Peer === "undefined") {
-        statusMsg.textContent = "PeerJS library failed to load. Check your internet connection.";
-        return;
-      }
-
       statusMsg.textContent = "Connecting...";
-      document.getElementById("start-btn").disabled = true;
+      startBtn.disabled = true;
 
       const randomTag = Math.floor(1000 + Math.random() * 9000);
       myDisplayTag = `${cleanName}#${randomTag}`;
@@ -144,7 +152,7 @@
       });
 
       peer.on("error", (err) => {
-        document.getElementById("start-btn").disabled = false;
+        startBtn.disabled = false;
         if (err.type === "unavailable-id") {
           registerUser();
         } else {
