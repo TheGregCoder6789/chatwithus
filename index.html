@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ChatWithUs - Beta version 4.5</title>
+  <title>ChatWithUs - Beta version 4.6</title>
   <link rel="manifest" href="manifest.json" />
   <style>
     body { font-family: sans-serif; max-width: 780px; margin: 20px auto; padding: 10px; background: #1e1e2e; color: #cdd6f4; }
@@ -43,7 +43,7 @@
 <body>
   <div class="header">
     <h2 style="margin:0">ChatWithUs</h2>
-    <span class="badge">Beta version 4.5</span>
+    <span class="badge">Beta version 4.6</span>
   </div>
 
   <div id="login-box" class="box">
@@ -65,7 +65,7 @@
         </div>
       </div>
       <div class="row">
-        <button id="install-btn" class="btn-sm btn-yellow hidden" onclick="installPWA()">📲 Install App</button>
+        <button id="install-btn" class="btn-sm btn-yellow" onclick="installPWA()">📲 Install App</button>
         <button class="btn-sm btn-green" onclick="reconnectPeer()">🔄 Reconnect</button>
         <button class="btn-sm" onclick="copyTag()">Copy Tag</button>
         <button class="btn-sm btn-red" onclick="resetProfile()">Reset</button>
@@ -135,8 +135,8 @@
     </div>
   </div>
 
-    <script src="ui.js?v=4.5"></script>
-  <script src="app.js?v=4.5"></script>
+    <script src="ui.js?v=4.6"></script>
+  <script src="app.js?v=4.6"></script>
   <script>
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
     let deferredPrompt = null;
