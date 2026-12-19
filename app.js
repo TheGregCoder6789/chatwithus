@@ -25,7 +25,16 @@ function registerUser() {
 function startSession(tag) {
   $("status-msg").textContent = "Connecting...";
   $("start-btn").disabled = true;
-  peer = new Peer(toId(tag));
+  const stunHost = ["stun.l", "google", "com:19302"].join(".");
+  const turnHost = ["openrelay", "metered", "ca:80"].join(".");
+  peer = new Peer(toId(tag), {
+    config: {
+      iceServers: [
+        { urls: "stun:" + stunHost },
+        { urls: "turn:" + turnHost, username: "openrelayproject", credential: "openrelayproject" }
+      ]
+    }
+  });
   peer.on("open", () => {
     $("login-box").classList.add("hidden");
     $("chat-area").classList.remove("hidden");
@@ -33,24 +42,45 @@ function startSession(tag) {
     pushLog("group", { sys: true, text: `Online as ${tag}!` });
     renderContacts(); renderBlocked(); renderMessagesList();
   });
-  peer.on("error", (e) => { $("start-btn").disabled = false; $("status-msg").textContent = "Error: " + e.type; });
-  peer.on("connection", (conn) => blocked.includes(toTag(conn.peer)) ? conn.close() : setupConn(conn));
-  peer.on("call", async (call) => {
-    const caller = toTag(call.peer);
-    if (blocked.includes(caller) || !confirm(`📹 Incoming FaceTime from ${caller}. Answer?`)) return call.close();
-    try { await openCamera(); call.answer(localStream); setupCall(call); }
-    catch (e) { alert("Error: " + e.name + " - " + e.message); }
+  peer.on("error", (e) => {
+    $("start-btn").disabled = false;
+    if (e.type === "peer-unavailable") pushLog("group", { sys: true, text: "❌ Friend is offline or tag was typed wrong." });
+    else $("status-msg").textContent = "Error: " + e.type;
   });
+  peer.on("connection", (conn) => blocked.includes(toTag(conn.peer)) ? conn.close() : setupConn(conn));
+  peer.on("call", (call) => {
+    const caller = toTag(call.peer);
+    if (blocked.includes(caller)) return call.close();
+    pendingCall = call;
+    $("caller-label").textContent = `📹 Incoming FaceTime from ${caller}!`;
+    $("incoming-banner").classList.remove("hidden");
+    pushLog(activeChat, { sys: true, text: `📲 Incoming call from ${caller}...` });
+  });
+}
+
+async function acceptIncomingCall() {
+  if (!pendingCall) return;
+  const call = pendingCall;
+  pendingCall = null;
+  $("incoming-banner").classList.add("hidden");
+  try { await openCamera(); call.answer(localStream); setupCall(call); }
+  catch (e) { alert("Camera/Mic error: " + e.name + " - " + e.message); }
+}
+
+function declineIncomingCall() {
+  if (pendingCall) { pendingCall.close(); pendingCall = null; }
+  $("incoming-banner").classList.add("hidden");
 }
 
 function connectToFriend(target) {
   const tag = (target || $("friend-username").value).trim().toLowerCase();
-  if (!tag.includes("#") || tag === myTag) return;
+  if (!tag.includes("#")) return alert("Include their #tag (like alex#1234)!");
+  if (tag === myTag) return alert("You can't add yourself!");
   if (blocked.includes(tag)) return alert(`${tag} is blocked! Unblock them first.`);
   if (connections[tag]?.open) return switchChat(tag);
   $("friend-username").value = "";
   pushLog("group", { sys: true, text: `Connecting to ${tag}...` });
-  setupConn(peer.connect(toId(tag)));
+  setupConn(peer.connect(toId(tag), { reliable: true }));
 }
 
 function setupConn(conn) {
