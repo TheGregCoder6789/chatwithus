@@ -34,8 +34,9 @@
     <div>Pick a display name (we'll add a unique #tag):</div>
     <div class="row">
       <input id="username-input" placeholder="e.g. greg" maxlength="16" />
-      <button onclick="registerUser()">Start</button>
+      <button id="start-btn" onclick="registerUser()">Start</button>
     </div>
+    <div id="status-msg" style="color: #f38ba8; font-size: 0.85em; margin-top: 6px;"></div>
   </div>
 
   <!-- Step 2: Chat Screen -->
@@ -73,6 +74,7 @@
 
     const messagesDiv = document.getElementById("messages");
     const form = document.getElementById("chat-form");
+    const statusMsg = document.getElementById("status-msg");
 
     function getAvatarUrl(name) {
       return `https://dicebear.com{encodeURIComponent(name)}`;
@@ -100,7 +102,6 @@
       messagesDiv.scrollTop = messagesDiv.scrollHeight;
     }
 
-    // PeerJS IDs only allow letters, numbers, dashes, and underscores, so we swap # for - internally
     function tagToPeerId(tag) {
       return PREFIX + tag.toLowerCase().replace("#", "-");
     }
@@ -109,11 +110,18 @@
       const raw = document.getElementById("username-input").value.trim().toLowerCase();
       const cleanName = raw.replace(/[^a-z0-9_]/g, "");
       if (!cleanName) {
-        alert("Please enter a valid name using letters or numbers!");
+        statusMsg.textContent = "Please enter a name using letters or numbers!";
         return;
       }
 
-      // Generate random 4-digit tag (1000 to 9999)
+      if (typeof Peer === "undefined") {
+        statusMsg.textContent = "PeerJS library failed to load. Check your internet connection.";
+        return;
+      }
+
+      statusMsg.textContent = "Connecting...";
+      document.getElementById("start-btn").disabled = true;
+
       const randomTag = Math.floor(1000 + Math.random() * 9000);
       myDisplayTag = `${cleanName}#${randomTag}`;
 
@@ -128,11 +136,11 @@
       });
 
       peer.on("error", (err) => {
+        document.getElementById("start-btn").disabled = false;
         if (err.type === "unavailable-id") {
-          // Extremely rare collision: just retry automatically
           registerUser();
         } else {
-          addSystemMessage("Connection error: " + err.type);
+          statusMsg.textContent = "Error: " + err.type;
         }
       });
 
