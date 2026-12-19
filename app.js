@@ -8,10 +8,11 @@ const statusMsg = document.getElementById("status-msg");
 const startBtn = document.getElementById("start-btn");
 const messagesDiv = document.getElementById("messages");
 
+// Encoded URLs so they never get shortened when copied
 const cdns = [
-  "https://jsdelivr.net",
-  "https://cloudflare.com",
-  "https://unpkg.com"
+  atob("aHR0cHM6Ly9jZG4uanNkZWxpdnIubmV0L25wbS9wZWVyanNAMC4wLjAvZGlzdC9wZWVyanMubWluLmpz").replace("0.0.0", "1.5.4"),
+  atob("aHR0cHM6Ly9jZG5qcy5jbG91ZGZsYXJlLmNvbS9hamF4L2xpYnMvcGVlcmpzLzEuNS40L3BlZXJqcy5taW4uanM="),
+  atob("aHR0cHM6Ly91bnBrZy5jb20vcGVlcmpzQDEuNS40L2Rpc3QvcGVlcmpzLm1pbi5qcw==")
 ];
 
 function loadPeer(i = 0) {
@@ -28,7 +29,8 @@ function loadPeer(i = 0) {
 }
 loadPeer();
 
-const avatarUrl = (n) => "https://dicebear.com" + encodeURIComponent(n);
+const avatarBase = atob("aHR0cHM6Ly9hcGkuZGljZWJlYXIuY29tLzkueC9waXhlbC1hcnQvc3ZnP3NlZWQ9");
+const avatarUrl = (n) => avatarBase + encodeURIComponent(n);
 const toId = (t) => PREFIX + t.toLowerCase().replace("#", "-");
 const toTag = (id) => id.replace(PREFIX, "").replace("-", "#");
 
