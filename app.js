@@ -42,24 +42,34 @@ const toTag = (id) => id.replace(PREFIX, "").replace("-", "#");
 function uploadAvatar(e) {
   const file = e.target.files[0];
   if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (ev) => {
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 100; canvas.height = 100;
-      const ctx = canvas.getContext("2d");
-      const min = Math.min(img.width, img.height);
-      ctx.drawImage(img, (img.width - min)/2, (img.height - min)/2, min, min, 0, 0, 100, 100);
-      myCustomPic = canvas.toDataURL("image/jpeg", 0.7);
+  const objUrl = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 100; canvas.height = 100;
+    const ctx = canvas.getContext("2d");
+    const min = Math.min(img.width, img.height);
+    ctx.drawImage(img, (img.width - min) / 2, (img.height - min) / 2, min, min, 0, 0, 100, 100);
+    myCustomPic = canvas.toDataURL("image/jpeg", 0.75);
+    URL.revokeObjectURL(objUrl);
+
+    try {
       localStorage.setItem("cwu_pic", myCustomPic);
-      document.getElementById("my-avatar").src = myCustomPic;
-      Object.values(connections).forEach((c) => { if (c.open) c.send({ type: "avatar", pic: myCustomPic }); });
-      sysMsg("Profile picture updated!");
-    };
-    img.src = ev.target.result;
+    } catch (err) {
+      alert("Image was too big to save permanently, but it works for this session!");
+    }
+
+    document.getElementById("my-avatar").src = myCustomPic;
+    document.querySelectorAll(`.avatar-of-${myTag.replace("#", "-")}`).forEach((el) => el.src = myCustomPic);
+    Object.values(connections).forEach((c) => { if (c.open) c.send({ type: "avatar", pic: myCustomPic }); });
+    sysMsg("Profile picture updated!");
+    e.target.value = "";
   };
-  reader.readAsDataURL(file);
+  img.onerror = () => {
+    URL.revokeObjectURL(objUrl);
+    alert("Could not load that image file! Try a regular JPG or PNG.");
+  };
+  img.src = objUrl;
 }
 
 function sysMsg(txt) {
@@ -73,7 +83,8 @@ function sysMsg(txt) {
 function chatMsg(sender, txt) {
   const d = document.createElement("div");
   d.className = "msg";
-  d.innerHTML = `<img src="${getAvatar(sender)}"><div class="msg-content"><div class="msg-name">${sender}</div><div>${txt.replace(/</g,"&lt;")}</div></div>`;
+  const cls = "avatar-of-" + sender.replace("#", "-");
+  d.innerHTML = `<img class="${cls}" src="${getAvatar(sender)}"><div class="msg-content"><div class="msg-name">${sender}</div><div>${txt.replace(/</g,"&lt;")}</div></div>`;
   messagesDiv.appendChild(d);
   messagesDiv.scrollTop = messagesDiv.scrollHeight;
 }
@@ -135,7 +146,10 @@ function setupConn(conn) {
   });
   conn.on("data", (d) => {
     if (d.type === "chat") chatMsg(d.name, d.text);
-    if (d.type === "avatar") peerAvatars[tag] = d.pic;
+    if (d.type === "avatar") {
+      peerAvatars[tag] = d.pic;
+      document.querySelectorAll(`.avatar-of-${tag.replace("#", "-")}`).forEach((el) => el.src = d.pic);
+    }
     if (d.type === "peers") d.peers.forEach((p) => { if (p !== myTag && !connections[p]) connectToFriend(p); });
   });
   conn.on("close", () => { delete connections[tag]; renderPeers(); sysMsg(`${tag} left.`); });
