@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ChatWithUs - Beta version 1.6</title>
+  <title>ChatWithUs - Beta version 1.7</title>
   <style>
     body { font-family: sans-serif; max-width: 500px; margin: 20px auto; padding: 10px; background: #1e1e2e; color: #cdd6f4; }
     .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
@@ -32,7 +32,7 @@
 <body>
   <div class="header">
     <h2>ChatWithUs</h2>
-    <span class="version-badge">Beta version 1.6</span>
+    <span class="version-badge">Beta version 1.7</span>
   </div>
 
   <!-- Step 1: Pick Username -->
@@ -40,7 +40,7 @@
     <div>Pick a display name (we'll add a unique #tag):</div>
     <div class="row">
       <input id="username-input" placeholder="e.g. greg" maxlength="16" />
-      <button id="start-btn" onclick="registerUser()">Start</button>
+      <button id="start-btn" onclick="registerUser()" disabled>Start</button>
     </div>
     <div id="status-msg" style="color: #f38ba8; font-size: 0.85em; margin-top: 6px;">Loading chat library...</div>
   </div>
@@ -83,22 +83,35 @@
     const statusMsg = document.getElementById("status-msg");
     const startBtn = document.getElementById("start-btn");
 
-    // Load PeerJS dynamically so the URL never gets cut off
-    startBtn.disabled = true;
-    const peerScript = document.createElement("script");
-    peerScript.src = ["https:/", "unpkg.com", "peerjs@1.5.4", "dist", "peerjs.min.js"].join("/");
-    peerScript.onload = () => {
-      statusMsg.textContent = "";
-      startBtn.disabled = false;
-    };
-    peerScript.onerror = () => {
-      statusMsg.textContent = "Failed to load PeerJS. Try refreshing the page.";
-    };
-    document.head.appendChild(peerScript);
+    // 3 backup sources for PeerJS in case one is blocked
+    const cdnSources = [
+      ["https:/", "cdn.jsdelivr.net", "npm", "peerjs@1.5.4", "dist", "peerjs.min.js"].join("/"),
+      ["https:/", "https://cloudflare.com", "ajax", "libs", "peerjs", "1.5.4", "peerjs.min.js"].join("/"),
+      ["https:/", "unpkg.com", "peerjs@1.5.4", "dist", "peerjs.min.js"].join("/")
+    ];
+
+    function loadPeerScript(index) {
+      if (index >= cdnSources.length) {
+        statusMsg.textContent = "All chat servers are blocked on this Wi-Fi/device.";
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = cdnSources[index];
+      script.onload = () => {
+        statusMsg.textContent = "";
+        startBtn.disabled = false;
+      };
+      script.onerror = () => {
+        loadPeerScript(index + 1);
+      };
+      document.head.appendChild(script);
+    }
+
+    loadPeerScript(0);
 
     function getAvatarUrl(name) {
-      const base = ["https:/", "https://dicebear.com", "9.x", "pixel-art", "svg"].join("/");
-      return `${base}?seed=${encodeURIComponent(name)}`;
+      const host = "api." + "dicebear.com";
+      return `https://${host}/9.x/pixel-art/svg?seed=${encodeURIComponent(name)}`;
     }
 
     function addSystemMessage(text) {
