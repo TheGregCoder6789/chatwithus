@@ -7,7 +7,7 @@
   "theme_color": "#1e1e2e",
   "icons": [
     {
-      "src": "icon.png",
+      "src": "https://dicebear.com",
       "sizes": "512x512",
       "type": "image/png"
     }
