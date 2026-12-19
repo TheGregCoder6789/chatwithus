@@ -20,7 +20,8 @@
     button:hover { background: #b4befe; }
     .row { display: flex; gap: 6px; margin-top: 6px; }
     .row input { flex: 1; }
-    .profile { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .profile { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .profile-left { display: flex; align-items: center; gap: 10px; }
     .profile img { width: 42px; height: 42px; border-radius: 50%; background: #45475a; }
     .hidden { display: none; }
   </style>
@@ -30,9 +31,9 @@
 
   <!-- Step 1: Pick Username -->
   <div id="login-box" class="box">
-    <div>Pick a unique username (letters & numbers only):</div>
+    <div>Pick a display name (we'll add a unique #tag):</div>
     <div class="row">
-      <input id="username-input" placeholder="e.g. greg6789" maxlength="20" />
+      <input id="username-input" placeholder="e.g. greg" maxlength="16" />
       <button onclick="registerUser()">Start</button>
     </div>
   </div>
@@ -41,14 +42,17 @@
   <div id="chat-area" class="hidden">
     <div class="box">
       <div class="profile">
-        <img id="my-avatar" src="" alt="avatar" />
-        <div>
-          <div>Logged in as: <strong id="my-name"></strong></div>
-          <small style="color: #a6adc8;">Share your username so friends can add you</small>
+        <div class="profile-left">
+          <img id="my-avatar" src="" alt="avatar" />
+          <div>
+            <div>Your Tag: <strong id="my-name"></strong></div>
+            <small style="color: #a6adc8;">Send this exact tag to your friend</small>
+          </div>
         </div>
+        <button onclick="copyTag()">Copy</button>
       </div>
       <div class="row">
-        <input id="friend-username" placeholder="Enter friend's username..." />
+        <input id="friend-username" placeholder="Friend's tag (e.g. alex#1234)" />
         <button onclick="connectToFriend()">Connect</button>
       </div>
     </div>
@@ -64,13 +68,12 @@
   <script>
     let peer = null;
     let conn = null;
-    let myUsername = "";
-    const PREFIX = "chatwithus-app-"; // Keeps your usernames unique on PeerJS
+    let myDisplayTag = "";
+    const PREFIX = "chatwithus-app-";
 
     const messagesDiv = document.getElementById("messages");
     const form = document.getElementById("chat-form");
 
-    // Generates a free pixel avatar from any username
     function getAvatarUrl(name) {
       return `https://dicebear.com{encodeURIComponent(name)}`;
     }
@@ -97,28 +100,37 @@
       messagesDiv.scrollTop = messagesDiv.scrollHeight;
     }
 
+    // PeerJS IDs only allow letters, numbers, dashes, and underscores, so we swap # for - internally
+    function tagToPeerId(tag) {
+      return PREFIX + tag.toLowerCase().replace("#", "-");
+    }
+
     function registerUser() {
       const raw = document.getElementById("username-input").value.trim().toLowerCase();
-      const clean = raw.replace(/[^a-z0-9_-]/g, "");
-      if (!clean) {
-        alert("Please enter a valid username using letters or numbers!");
+      const cleanName = raw.replace(/[^a-z0-9_]/g, "");
+      if (!cleanName) {
+        alert("Please enter a valid name using letters or numbers!");
         return;
       }
 
-      myUsername = clean;
-      peer = new Peer(PREFIX + myUsername);
+      // Generate random 4-digit tag (1000 to 9999)
+      const randomTag = Math.floor(1000 + Math.random() * 9000);
+      myDisplayTag = `${cleanName}#${randomTag}`;
+
+      peer = new Peer(tagToPeerId(myDisplayTag));
 
       peer.on("open", () => {
         document.getElementById("login-box").classList.add("hidden");
         document.getElementById("chat-area").classList.remove("hidden");
-        document.getElementById("my-name").textContent = myUsername;
-        document.getElementById("my-avatar").src = getAvatarUrl(myUsername);
-        addSystemMessage(`You are online as "${myUsername}"!`);
+        document.getElementById("my-name").textContent = myDisplayTag;
+        document.getElementById("my-avatar").src = getAvatarUrl(myDisplayTag);
+        addSystemMessage(`You are online as ${myDisplayTag}!`);
       });
 
       peer.on("error", (err) => {
         if (err.type === "unavailable-id") {
-          alert("That username is already taken right now! Try another one.");
+          // Extremely rare collision: just retry automatically
+          registerUser();
         } else {
           addSystemMessage("Connection error: " + err.type);
         }
@@ -131,21 +143,24 @@
     }
 
     function connectToFriend() {
-      const friendName = document.getElementById("friend-username").value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
-      if (!friendName) return;
-      if (friendName === myUsername) {
+      const friendTag = document.getElementById("friend-username").value.trim().toLowerCase();
+      if (!friendTag.includes("#")) {
+        alert("Make sure to include their #tag (like alex#1234)!");
+        return;
+      }
+      if (friendTag === myDisplayTag) {
         alert("You can't connect to yourself!");
         return;
       }
-      addSystemMessage(`Connecting to ${friendName}...`);
-      conn = peer.connect(PREFIX + friendName);
+      addSystemMessage(`Connecting to ${friendTag}...`);
+      conn = peer.connect(tagToPeerId(friendTag));
       setupConnection();
     }
 
     function setupConnection() {
       conn.on("open", () => {
-        const friendClean = conn.peer.replace(PREFIX, "");
-        addSystemMessage(`Connected with ${friendClean}!`);
+        const friendFormatted = conn.peer.replace(PREFIX, "").replace("-", "#");
+        addSystemMessage(`Connected with ${friendFormatted}!`);
       });
       conn.on("data", (data) => {
         addChatMessage(data.name, data.text);
@@ -155,6 +170,11 @@
       });
     }
 
+    function copyTag() {
+      navigator.clipboard.writeText(myDisplayTag);
+      alert(`Copied ${myDisplayTag}!`);
+    }
+
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       const text = document.getElementById("text").value.trim();
@@ -162,8 +182,8 @@
         addSystemMessage("Connect to a friend first!");
         return;
       }
-      conn.send({ name: myUsername, text });
-      addChatMessage(myUsername, text);
+      conn.send({ name: myDisplayTag, text });
+      addChatMessage(myDisplayTag, text);
       document.getElementById("text").value = "";
     });
   </script>
