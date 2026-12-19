@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ChatWithUs - Beta version 2.3</title>
+  <title>ChatWithUs - Beta version 2.4</title>
   <style>
     body { font-family: sans-serif; max-width: 760px; margin: 20px auto; padding: 10px; background: #1e1e2e; color: #cdd6f4; }
     .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
@@ -40,7 +40,7 @@
 <body>
   <div class="header">
     <h2 style="margin:0">ChatWithUs</h2>
-    <span class="badge">Beta version 2.3</span>
+    <span class="badge">Beta version 2.4</span>
   </div>
 
   <div id="login-box" class="box">
@@ -62,7 +62,7 @@
         </div>
       </div>
       <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-        <input type="file" id="pic-input" accept="image/*" title="Upload profile picture" />
+        <input type="file" id="pic-input" accept="image/*" />
         <button class="btn-sm" onclick="copyTag()">Copy Tag</button>
         <button id="hangup-btn" class="btn-sm btn-red hidden" onclick="endCall()">Hang Up</button>
         <button class="btn-sm btn-red" onclick="resetProfile()">Reset</button>
@@ -82,7 +82,6 @@
             <div id="messages-list"></div>
           </div>
         </div>
-
         <div class="box">
           <div class="title">Saved Contacts</div>
           <div id="contacts-list"></div>
