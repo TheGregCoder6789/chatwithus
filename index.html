@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ChatWithUs - Beta version 2.7</title>
+  <title>ChatWithUs - Beta version 2.8</title>
   <style>
     body { font-family: sans-serif; max-width: 780px; margin: 20px auto; padding: 10px; background: #1e1e2e; color: #cdd6f4; }
     .header, .profile, .chat-header, .row, .list-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -30,6 +30,7 @@
     button:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-green { background: #a6e3a1; }
     .btn-red { background: #f38ba8; }
+    .btn-yellow { background: #f9e2af; }
     .btn-sm { padding: 4px 8px; font-size: 0.8em; }
     .list-item { background: #45475a; padding: 7px 9px; border-radius: 6px; margin-top: 6px; font-size: 0.85em; cursor: pointer; }
     .list-item.active { background: #585b70; border-left: 3px solid #89b4fa; }
@@ -40,7 +41,7 @@
 <body>
   <div class="header">
     <h2 style="margin:0">ChatWithUs</h2>
-    <span class="badge">Beta version 2.7</span>
+    <span class="badge">Beta version 2.8</span>
   </div>
 
   <div id="login-box" class="box">
@@ -61,9 +62,11 @@
           <small id="call-status" style="color:#a6e3a1;">Ready</small>
         </div>
       </div>
-      <div class="row">
-        <button class="btn-sm" onclick="copyTag()">Copy Tag</button>
+      <div class="row" style="flex-wrap:wrap">
+        <button id="mic-btn" class="btn-sm btn-yellow hidden" onclick="toggleMic()">🎤 Mute</button>
+        <button id="cam-btn" class="btn-sm btn-yellow hidden" onclick="toggleCam()">📷 Cam Off</button>
         <button id="hangup-btn" class="btn-sm btn-red hidden" onclick="endCall()">End FaceTime</button>
+        <button class="btn-sm" onclick="copyTag()">Copy Tag</button>
         <button class="btn-sm btn-red" onclick="resetProfile()">Reset</button>
       </div>
     </div>
@@ -93,11 +96,10 @@
           <button class="btn-green btn-sm" onclick="callCurrentChat()">📹 FaceTime</button>
         </div>
 
-        <!-- Live Video Call Stage -->
         <div id="video-stage" class="hidden">
           <div class="vid-wrap">
             <video id="my-video" autoplay muted playsinline></video>
-            <span class="vid-label">You</span>
+            <span class="vid-label" id="my-vid-label">You</span>
           </div>
         </div>
 
