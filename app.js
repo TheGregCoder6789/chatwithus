@@ -14,6 +14,25 @@ function loadPeer(i = 0) {
 }
 loadPeer();
 
+function playRing() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+    osc.frequency.setValueAtTime(659.25, ctx.currentTime + 0.15);
+    osc.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.35);
+  } catch (e) {}
+}
+
+function reconnectPeer() {
+  if (peer && !peer.destroyed) peer.destroy();
+  pushLog("group", { sys: true, text: "🔄 Reconnecting to server..." });
+  startSession(myTag);
+}
+
 function registerUser() {
   const clean = $("username-input").value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
   if (!clean) return $("status-msg").textContent = "Use letters or numbers!";
@@ -25,13 +44,14 @@ function registerUser() {
 function startSession(tag) {
   $("status-msg").textContent = "Connecting...";
   $("start-btn").disabled = true;
-  const stunHost = ["stun.l", "google", "com:19302"].join(".");
-  const turnHost = ["openrelay", "metered", "ca:80"].join(".");
+  const stun1 = ["stun.l", "google", "com:19302"].join(".");
+  const stun2 = ["stun1.l", "google", "com:19302"].join(".");
   peer = new Peer(toId(tag), {
+    debug: 2,
     config: {
       iceServers: [
-        { urls: "stun:" + stunHost },
-        { urls: "turn:" + turnHost, username: "openrelayproject", credential: "openrelayproject" }
+        { urls: "stun:" + stun1 },
+        { urls: "stun:" + stun2 }
       ]
     }
   });
@@ -39,19 +59,25 @@ function startSession(tag) {
     $("login-box").classList.add("hidden");
     $("chat-area").classList.remove("hidden");
     $("my-name").textContent = tag;
+    $("call-status").textContent = "Online";
     pushLog("group", { sys: true, text: `Online as ${tag}!` });
     renderContacts(); renderBlocked(); renderMessagesList();
   });
+  peer.on("disconnected", () => {
+    $("call-status").textContent = "Disconnected - Tap Reconnect";
+    peer.reconnect();
+  });
   peer.on("error", (e) => {
     $("start-btn").disabled = false;
-    if (e.type === "peer-unavailable") pushLog("group", { sys: true, text: "❌ Friend is offline or tag was typed wrong." });
-    else $("status-msg").textContent = "Error: " + e.type;
+    pushLog("group", { sys: true, text: `⚠️ Network error: ${e.type}` });
+    $("status-msg").textContent = "Error: " + e.type;
   });
   peer.on("connection", (conn) => blocked.includes(toTag(conn.peer)) ? conn.close() : setupConn(conn));
   peer.on("call", (call) => {
     const caller = toTag(call.peer);
     if (blocked.includes(caller)) return call.close();
     pendingCall = call;
+    playRing();
     $("caller-label").textContent = `📹 Incoming FaceTime from ${caller}!`;
     $("incoming-banner").classList.remove("hidden");
     pushLog(activeChat, { sys: true, text: `📲 Incoming call from ${caller}...` });
@@ -86,12 +112,18 @@ function connectToFriend(target) {
 function setupConn(conn) {
   const tag = toTag(conn.peer);
   if (blocked.includes(tag) || connections[tag]?.open) return conn.close();
+  conn.on("iceStateChanged", (state) => {
+    if (state === "failed" || state === "disconnected") {
+      pushLog("group", { sys: true, text: `⚠️ Connection to ${tag} ${state} (try same Wi-Fi).` });
+    }
+  });
   conn.on("open", () => {
     if (blocked.includes(tag) || connections[tag]?.open) return conn.close();
     connections[tag] = conn;
     if (!chatLogs[tag]) chatLogs[tag] = new Array();
     if (!contacts.includes(tag)) { contacts.push(tag); localStorage.setItem("cwu_contacts", JSON.stringify(contacts)); renderContacts(); }
     renderMessagesList();
+    playRing();
     pushLog("group", { sys: true, text: `${tag} is online!` });
   });
   conn.on("data", (d) => {
@@ -184,9 +216,3 @@ $("chat-form").onsubmit = (e) => {
     active.forEach((c) => c.send({ type: "group-chat", name: myTag, text }));
     pushLog("group", { sender: myTag, text });
   } else {
-    if (!connections[activeChat]?.open) return pushLog(activeChat, { sys: true, text: "Friend is offline." });
-    connections[activeChat].send({ type: "dm-chat", name: myTag, text });
-    pushLog(activeChat, { sender: myTag, text });
-  }
-  $("text").value = "";
-};
