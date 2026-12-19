@@ -7,102 +7,165 @@
   <script src="https://unpkg.com"></script>
   <style>
     body { font-family: sans-serif; max-width: 500px; margin: 20px auto; padding: 10px; background: #1e1e2e; color: #cdd6f4; }
-    .box { background: #313244; padding: 10px; border-radius: 8px; margin-bottom: 10px; }
-    #messages { border: 1px solid #45475a; background: #181825; height: 300px; overflow-y: auto; padding: 10px; border-radius: 8px; margin-bottom: 10px; }
-    .msg { margin-bottom: 8px; }
-    .sys { color: #a6adc8; font-style: italic; font-size: 0.9em; }
-    input, button { padding: 8px; border-radius: 5px; border: none; }
+    .box { background: #313244; padding: 12px; border-radius: 10px; margin-bottom: 10px; }
+    #messages { border: 1px solid #45475a; background: #181825; height: 320px; overflow-y: auto; padding: 12px; border-radius: 10px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 10px; }
+    .msg { display: flex; align-items: center; gap: 10px; }
+    .msg img { width: 36px; height: 36px; border-radius: 50%; background: #45475a; }
+    .msg-content { background: #313244; padding: 8px 12px; border-radius: 10px; }
+    .msg-name { font-size: 0.8em; color: #89b4fa; font-weight: bold; margin-bottom: 2px; }
+    .sys { color: #a6adc8; font-style: italic; font-size: 0.9em; text-align: center; }
+    input, button { padding: 9px; border-radius: 6px; border: none; font-size: 0.95em; }
     input { background: #45475a; color: white; }
     button { background: #89b4fa; color: #11111b; font-weight: bold; cursor: pointer; }
     button:hover { background: #b4befe; }
-    .row { display: flex; gap: 5px; margin-top: 5px; }
+    .row { display: flex; gap: 6px; margin-top: 6px; }
     .row input { flex: 1; }
+    .profile { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .profile img { width: 42px; height: 42px; border-radius: 50%; background: #45475a; }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
   <h2>ChatWithUs</h2>
 
-  <div class="box">
-    <div>Your ID: <strong id="my-id">Loading...</strong> <button onclick="copyId()">Copy</button></div>
+  <!-- Step 1: Pick Username -->
+  <div id="login-box" class="box">
+    <div>Pick a unique username (letters & numbers only):</div>
     <div class="row">
-      <input id="peer-id" placeholder="Paste friend's ID here..." />
-      <button onclick="connectToPeer()">Connect</button>
+      <input id="username-input" placeholder="e.g. greg6789" maxlength="20" />
+      <button onclick="registerUser()">Start</button>
     </div>
   </div>
 
-  <div id="messages"></div>
+  <!-- Step 2: Chat Screen -->
+  <div id="chat-area" class="hidden">
+    <div class="box">
+      <div class="profile">
+        <img id="my-avatar" src="" alt="avatar" />
+        <div>
+          <div>Logged in as: <strong id="my-name"></strong></div>
+          <small style="color: #a6adc8;">Share your username so friends can add you</small>
+        </div>
+      </div>
+      <div class="row">
+        <input id="friend-username" placeholder="Enter friend's username..." />
+        <button onclick="connectToFriend()">Connect</button>
+      </div>
+    </div>
 
-  <form id="chat-form" class="row">
-    <input id="name" placeholder="Name" style="max-width: 90px;" required />
-    <input id="text" placeholder="Type a message..." required />
-    <button type="submit">Send</button>
-  </form>
+    <div id="messages"></div>
+
+    <form id="chat-form" class="row">
+      <input id="text" placeholder="Type a message..." required />
+      <button type="submit">Send</button>
+    </form>
+  </div>
 
   <script>
-    const peer = new Peer();
+    let peer = null;
     let conn = null;
+    let myUsername = "";
+    const PREFIX = "chatwithus-app-"; // Keeps your usernames unique on PeerJS
 
-    const myIdSpan = document.getElementById("my-id");
     const messagesDiv = document.getElementById("messages");
     const form = document.getElementById("chat-form");
 
-    function addMessage(text, isSystem = false) {
+    // Generates a free pixel avatar from any username
+    function getAvatarUrl(name) {
+      return `https://dicebear.com{encodeURIComponent(name)}`;
+    }
+
+    function addSystemMessage(text) {
       const div = document.createElement("div");
-      div.className = isSystem ? "msg sys" : "msg";
+      div.className = "sys";
       div.textContent = text;
       messagesDiv.appendChild(div);
       messagesDiv.scrollTop = messagesDiv.scrollHeight;
     }
 
-    // Show your generated ID when ready
-    peer.on("open", (id) => {
-      myIdSpan.textContent = id;
-      addMessage("Ready! Share your ID or paste a friend's ID to connect.", true);
-    });
+    function addChatMessage(sender, text) {
+      const div = document.createElement("div");
+      div.className = "msg";
+      div.innerHTML = `
+        <img src="${getAvatarUrl(sender)}" alt="${sender}" />
+        <div class="msg-content">
+          <div class="msg-name">${sender}</div>
+          <div>${text.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</div>
+        </div>
+      `;
+      messagesDiv.appendChild(div);
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
 
-    // When a friend connects to you
-    peer.on("connection", (incomingConn) => {
-      conn = incomingConn;
-      setupConnection();
-    });
+    function registerUser() {
+      const raw = document.getElementById("username-input").value.trim().toLowerCase();
+      const clean = raw.replace(/[^a-z0-9_-]/g, "");
+      if (!clean) {
+        alert("Please enter a valid username using letters or numbers!");
+        return;
+      }
 
-    // When you connect to a friend
-    function connectToPeer() {
-      const friendId = document.getElementById("peer-id").value.trim();
-      if (!friendId) return;
-      conn = peer.connect(friendId);
+      myUsername = clean;
+      peer = new Peer(PREFIX + myUsername);
+
+      peer.on("open", () => {
+        document.getElementById("login-box").classList.add("hidden");
+        document.getElementById("chat-area").classList.remove("hidden");
+        document.getElementById("my-name").textContent = myUsername;
+        document.getElementById("my-avatar").src = getAvatarUrl(myUsername);
+        addSystemMessage(`You are online as "${myUsername}"!`);
+      });
+
+      peer.on("error", (err) => {
+        if (err.type === "unavailable-id") {
+          alert("That username is already taken right now! Try another one.");
+        } else {
+          addSystemMessage("Connection error: " + err.type);
+        }
+      });
+
+      peer.on("connection", (incomingConn) => {
+        conn = incomingConn;
+        setupConnection();
+      });
+    }
+
+    function connectToFriend() {
+      const friendName = document.getElementById("friend-username").value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+      if (!friendName) return;
+      if (friendName === myUsername) {
+        alert("You can't connect to yourself!");
+        return;
+      }
+      addSystemMessage(`Connecting to ${friendName}...`);
+      conn = peer.connect(PREFIX + friendName);
       setupConnection();
     }
 
     function setupConnection() {
       conn.on("open", () => {
-        addMessage("Connected! Start chatting.", true);
+        const friendClean = conn.peer.replace(PREFIX, "");
+        addSystemMessage(`Connected with ${friendClean}!`);
       });
       conn.on("data", (data) => {
-        addMessage(`${data.name}: ${data.text}`);
+        addChatMessage(data.name, data.text);
       });
       conn.on("close", () => {
-        addMessage("Friend disconnected.", true);
+        addSystemMessage("Friend disconnected.");
       });
     }
 
     form.addEventListener("submit", (e) => {
       e.preventDefault();
-      const name = document.getElementById("name").value.trim();
       const text = document.getElementById("text").value.trim();
       if (!conn || !conn.open) {
-        addMessage("Not connected to anyone yet!", true);
+        addSystemMessage("Connect to a friend first!");
         return;
       }
-      conn.send({ name, text });
-      addMessage(`${name}: ${text}`);
+      conn.send({ name: myUsername, text });
+      addChatMessage(myUsername, text);
       document.getElementById("text").value = "";
     });
-
-    function copyId() {
-      navigator.clipboard.writeText(myIdSpan.textContent);
-      alert("ID copied!");
-    }
   </script>
 </body>
 </html>
