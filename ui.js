@@ -1,4 +1,4 @@
-let peer = null, localStream = null, activeChat = "group";
+let peer = null, localStream = null, pendingCall = null, activeChat = "group";
 const connections = {}, activeCalls = {}, chatLogs = { group: new Array() };
 let myTag = localStorage.getItem("cwu_tag") || "";
 let contacts = JSON.parse(localStorage.getItem("cwu_contacts") || "null") || new Array();
