@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ChatWithUs - Beta version 2.1</title>
+  <title>ChatWithUs - Beta version 2.2</title>
   <style>
     body { font-family: sans-serif; max-width: 720px; margin: 20px auto; padding: 10px; background: #1e1e2e; color: #cdd6f4; }
     .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
@@ -17,9 +17,9 @@
     .msg-content { background: #313244; padding: 8px 12px; border-radius: 10px; }
     .msg-name { font-size: 0.78em; color: #89b4fa; font-weight: bold; }
     .sys { color: #a6adc8; font-style: italic; font-size: 0.85em; text-align: center; }
-    input, button { padding: 8px 10px; border-radius: 6px; border: none; font-size: 0.9em; }
+    input, button, .btn-label { padding: 8px 10px; border-radius: 6px; border: none; font-size: 0.9em; font-family: sans-serif; }
     input { background: #45475a; color: white; }
-    button { background: #89b4fa; color: #11111b; font-weight: bold; cursor: pointer; }
+    button, .btn-label { background: #89b4fa; color: #11111b; font-weight: bold; cursor: pointer; display: inline-block; }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-green { background: #a6e3a1; }
     .btn-red { background: #f38ba8; }
@@ -28,16 +28,17 @@
     .row input { flex: 1; min-width: 0; }
     .profile { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .profile-left { display: flex; align-items: center; gap: 10px; }
-    .profile img { width: 44px; height: 44px; border-radius: 50%; background: #45475a; object-fit: cover; cursor: pointer; border: 2px solid #89b4fa; }
+    .profile img { width: 44px; height: 44px; border-radius: 50%; background: #45475a; object-fit: cover; border: 2px solid #89b4fa; }
     .list-item { display: flex; justify-content: space-between; align-items: center; background: #45475a; padding: 6px 8px; border-radius: 6px; margin-top: 6px; font-size: 0.85em; }
     .title { font-size: 0.8em; text-transform: uppercase; color: #a6adc8; font-weight: bold; }
     .hidden { display: none; }
+    #pic-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
   </style>
 </head>
 <body>
   <div class="header">
     <h2 style="margin:0">ChatWithUs</h2>
-    <span class="badge">Beta version 2.1</span>
+    <span class="badge">Beta version 2.2</span>
   </div>
 
   <div id="login-box" class="box">
@@ -52,15 +53,17 @@
   <div id="chat-area" class="hidden">
     <div class="box profile">
       <div class="profile-left">
-        <img id="my-avatar" src="" alt="avatar" title="Click to change photo" onclick="document.getElementById('pic-input').click()" />
-        <input type="file" id="pic-input" accept="image/*" class="hidden" onchange="uploadAvatar(event)" />
+        <label for="pic-input" style="cursor:pointer; display:flex;">
+          <img id="my-avatar" src="" alt="avatar" title="Click to change photo" />
+        </label>
+        <input type="file" id="pic-input" accept="image/png, image/jpeg, image/webp, image/gif" onchange="uploadAvatar(event)" />
         <div>
           <div>You: <strong id="my-name"></strong></div>
           <small id="call-status" style="color:#a6e3a1;">Ready</small>
         </div>
       </div>
       <div style="display:flex; gap:6px; flex-wrap:wrap;">
-        <button class="btn-sm" onclick="document.getElementById('pic-input').click()">Change Pic</button>
+        <label for="pic-input" class="btn-label btn-sm">Change Pic</label>
         <button class="btn-sm" onclick="copyTag()">Copy Tag</button>
         <button id="hangup-btn" class="btn-sm btn-red hidden" onclick="endCall()">Hang Up</button>
         <button class="btn-sm btn-red" onclick="resetProfile()">Reset</button>
