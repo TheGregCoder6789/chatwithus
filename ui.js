@@ -1,8 +1,8 @@
 let peer = null, localStream = null, activeChat = "group";
-const connections = {}, activeCalls = {}, chatLogs = { group: [] };
+const connections = {}, activeCalls = {}, chatLogs = { group: new Array() };
 let myTag = localStorage.getItem("cwu_tag") || "";
-let contacts = JSON.parse(localStorage.getItem("cwu_contacts") || "[]");
-let blocked = JSON.parse(localStorage.getItem("cwu_blocked") || "[]");
+let contacts = JSON.parse(localStorage.getItem("cwu_contacts") || "null") || new Array();
+let blocked = JSON.parse(localStorage.getItem("cwu_blocked") || "null") || new Array();
 const PREFIX = "chatwithus-app-";
 
 const $ = (id) => document.getElementById(id);
@@ -10,13 +10,14 @@ const toId = (t) => PREFIX + t.toLowerCase().replace("#", "-");
 const toTag = (id) => id.replace(PREFIX, "").replace("-", "#");
 
 function pushLog(chatId, entry) {
-  if (!chatLogs[chatId]) chatLogs[chatId] = [];
+  if (!chatLogs[chatId]) chatLogs[chatId] = new Array();
   chatLogs[chatId].push(entry);
   if (activeChat === chatId) renderChatWindow();
 }
 
 function renderChatWindow() {
-  $("messages").innerHTML = (chatLogs[activeChat] || []).map((m) => m.sys
+  const list = chatLogs[activeChat] || new Array();
+  $("messages").innerHTML = list.map((m) => m.sys
     ? `<div class="sys">${m.text}</div>`
     : `<div class="msg"><div class="face">🙂</div><div class="msg-content"><div class="msg-name">${m.sender}</div><div>${m.text.replace(/</g,"&lt;")}</div></div></div>`
   ).join("");
