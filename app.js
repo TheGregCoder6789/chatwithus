@@ -1,6 +1,7 @@
 let peer = null, localStream = null;
-const connections = {}, activeCalls = {};
+const connections = {}, activeCalls = {}, peerAvatars = {};
 let myTag = localStorage.getItem("cwu_tag") || "";
+let myCustomPic = localStorage.getItem("cwu_pic") || "";
 let contacts = JSON.parse(localStorage.getItem("cwu_contacts") || "[]");
 const PREFIX = "chatwithus-app-";
 
@@ -8,7 +9,6 @@ const statusMsg = document.getElementById("status-msg");
 const startBtn = document.getElementById("start-btn");
 const messagesDiv = document.getElementById("messages");
 
-// Encoded URLs so they never get shortened when copied
 const cdns = [
   atob("aHR0cHM6Ly9jZG4uanNkZWxpdnIubmV0L25wbS9wZWVyanNAMC4wLjAvZGlzdC9wZWVyanMubWluLmpz").replace("0.0.0", "1.5.4"),
   atob("aHR0cHM6Ly9jZG5qcy5jbG91ZGZsYXJlLmNvbS9hamF4L2xpYnMvcGVlcmpzLzEuNS40L3BlZXJqcy5taW4uanM="),
@@ -30,9 +30,37 @@ function loadPeer(i = 0) {
 loadPeer();
 
 const avatarBase = atob("aHR0cHM6Ly9hcGkuZGljZWJlYXIuY29tLzkueC9waXhlbC1hcnQvc3ZnP3NlZWQ9");
-const avatarUrl = (n) => avatarBase + encodeURIComponent(n);
+function getAvatar(sender) {
+  if (sender === myTag && myCustomPic) return myCustomPic;
+  if (peerAvatars[sender]) return peerAvatars[sender];
+  return avatarBase + encodeURIComponent(sender);
+}
+
 const toId = (t) => PREFIX + t.toLowerCase().replace("#", "-");
 const toTag = (id) => id.replace(PREFIX, "").replace("-", "#");
+
+function uploadAvatar(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 100; canvas.height = 100;
+      const ctx = canvas.getContext("2d");
+      const min = Math.min(img.width, img.height);
+      ctx.drawImage(img, (img.width - min)/2, (img.height - min)/2, min, min, 0, 0, 100, 100);
+      myCustomPic = canvas.toDataURL("image/jpeg", 0.7);
+      localStorage.setItem("cwu_pic", myCustomPic);
+      document.getElementById("my-avatar").src = myCustomPic;
+      Object.values(connections).forEach((c) => { if (c.open) c.send({ type: "avatar", pic: myCustomPic }); });
+      sysMsg("Profile picture updated!");
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
 
 function sysMsg(txt) {
   const d = document.createElement("div");
@@ -45,7 +73,7 @@ function sysMsg(txt) {
 function chatMsg(sender, txt) {
   const d = document.createElement("div");
   d.className = "msg";
-  d.innerHTML = `<img src="${avatarUrl(sender)}"><div class="msg-content"><div class="msg-name">${sender}</div><div>${txt.replace(/</g,"&lt;")}</div></div>`;
+  d.innerHTML = `<img src="${getAvatar(sender)}"><div class="msg-content"><div class="msg-name">${sender}</div><div>${txt.replace(/</g,"&lt;")}</div></div>`;
   messagesDiv.appendChild(d);
   messagesDiv.scrollTop = messagesDiv.scrollHeight;
 }
@@ -67,7 +95,7 @@ function startSession(tag) {
     document.getElementById("login-box").classList.add("hidden");
     document.getElementById("chat-area").classList.remove("hidden");
     document.getElementById("my-name").textContent = tag;
-    document.getElementById("my-avatar").src = avatarUrl(tag);
+    document.getElementById("my-avatar").src = getAvatar(tag);
     sysMsg(`Online as ${tag}!`);
     renderContacts();
     renderPeers();
@@ -103,9 +131,11 @@ function setupConn(conn) {
     renderPeers();
     sysMsg(`${tag} joined!`);
     conn.send({ type: "peers", peers: Object.keys(connections) });
+    if (myCustomPic) conn.send({ type: "avatar", pic: myCustomPic });
   });
   conn.on("data", (d) => {
     if (d.type === "chat") chatMsg(d.name, d.text);
+    if (d.type === "avatar") peerAvatars[tag] = d.pic;
     if (d.type === "peers") d.peers.forEach((p) => { if (p !== myTag && !connections[p]) connectToFriend(p); });
   });
   conn.on("close", () => { delete connections[tag]; renderPeers(); sysMsg(`${tag} left.`); });
@@ -162,7 +192,7 @@ function renderPeers() {
 }
 
 function copyTag() { navigator.clipboard.writeText(myTag); alert("Copied " + myTag); }
-function resetProfile() { if (confirm("Reset name?")) { localStorage.removeItem("cwu_tag"); location.reload(); } }
+function resetProfile() { if (confirm("Reset name and pic?")) { localStorage.removeItem("cwu_tag"); localStorage.removeItem("cwu_pic"); location.reload(); } }
 
 document.getElementById("chat-form").addEventListener("submit", (e) => {
   e.preventDefault();
