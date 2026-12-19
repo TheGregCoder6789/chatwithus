@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ChatWithUs - Beta version 4.6</title>
-  <link rel="manifest" href="manifest.json" />
+  <title>ChatWithUs - Beta version 4.7</title>
+  <link rel="manifest" href="" />
   <style>
     body { font-family: sans-serif; max-width: 780px; margin: 20px auto; padding: 10px; background: #1e1e2e; color: #cdd6f4; }
     .header, .profile, .chat-header, .row, .list-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -43,7 +43,7 @@
 <body>
   <div class="header">
     <h2 style="margin:0">ChatWithUs</h2>
-    <span class="badge">Beta version 4.6</span>
+    <span class="badge">Beta version 4.7</span>
   </div>
 
   <div id="login-box" class="box">
@@ -135,26 +135,48 @@
     </div>
   </div>
 
-    <script src="ui.js?v=4.6"></script>
-  <script src="app.js?v=4.6"></script>
+  <script src="ui.js?v=4.7"></script>
+  <script src="app.js?v=4.7"></script>
   <script>
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+
+    const c = document.createElement("canvas");
+    c.width = 512; c.height = 512;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#89b4fa";
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.font = "340px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("🙂", 256, 275);
+
+    const dynamicManifest = {
+      name: "ChatWithUs",
+      short_name: "ChatWithUs",
+      start_url: location.href,
+      display: "standalone",
+      background_color: "#1e1e2e",
+      theme_color: "#1e1e2e",
+      icons: [{ src: c.toDataURL("image/png"), sizes: "512x512", type: "image/png" }]
+    };
+    const blob = new Blob([JSON.stringify(dynamicManifest)], { type: "application/json" });
+    document.querySelector('link[rel="manifest"]').href = URL.createObjectURL(blob);
+
     let deferredPrompt = null;
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
       deferredPrompt = e;
-      document.getElementById("install-btn").classList.remove("hidden");
     });
+
     async function installPWA() {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      const { outcome } = await deferredPrompt.userChoice;
-      if (outcome === "accepted") document.getElementById("install-btn").classList.add("hidden");
-      deferredPrompt = null;
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+      } else {
+        alert("Click the 3 dots (⋮) at the top-right of Chrome -> 'Cast, save, and share' -> 'Install page as app...'");
+      }
     }
   </script>
-</body>
-</html>
-
 </body>
 </html>
