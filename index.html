@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ChatWithUs - Beta version 3.5</title>
+  <title>ChatWithUs - Beta version 3.8</title>
   <style>
     body { font-family: sans-serif; max-width: 780px; margin: 20px auto; padding: 10px; background: #1e1e2e; color: #cdd6f4; }
     .header, .profile, .chat-header, .row, .list-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -13,7 +13,7 @@
     .box { background: #313244; padding: 12px; border-radius: 10px; margin-bottom: 10px; }
     .chat-header { background: #181825; padding: 8px 12px; border-radius: 8px; margin-bottom: 8px; border: 1px solid #45475a; }
     #video-box { background: #11111b; padding: 8px; border-radius: 10px; margin-bottom: 8px; border: 1px solid #45475a; }
-    #video-box.hidden { display: none; }
+    #video-box.hidden, #incoming-banner.hidden, .hidden { display: none; }
     #video-stage { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
     .call-controls { display: flex; justify-content: center; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid #313244; }
     .vid-wrap { position: relative; background: #181825; border-radius: 8px; overflow: hidden; aspect-ratio: 4/3; }
@@ -37,13 +37,12 @@
     .list-item { background: #45475a; padding: 7px 9px; border-radius: 6px; margin-top: 6px; font-size: 0.85em; cursor: pointer; }
     .list-item.active { background: #585b70; border-left: 3px solid #89b4fa; }
     .title { font-size: 0.8em; text-transform: uppercase; color: #a6adc8; font-weight: bold; }
-    .hidden { display: none; }
   </style>
 </head>
 <body>
   <div class="header">
     <h2 style="margin:0">ChatWithUs</h2>
-    <span class="badge">Beta version 3.5</span>
+    <span class="badge">Beta version 3.8</span>
   </div>
 
   <div id="login-box" class="box">
@@ -102,6 +101,14 @@
           </div>
         </div>
 
+        <div id="incoming-banner" class="box hidden" style="background:#45475a; border:2px solid #a6e3a1; text-align:center;">
+          <div style="margin-bottom:8px;"><strong id="caller-label">📹 Incoming FaceTime...</strong></div>
+          <div class="row" style="justify-content:center;">
+            <button class="btn-green btn-sm" onclick="acceptIncomingCall()">✅ Answer</button>
+            <button class="btn-red btn-sm" onclick="declineIncomingCall()">❌ Decline</button>
+          </div>
+        </div>
+
         <div id="video-box" class="hidden">
           <div id="video-stage">
             <div class="vid-wrap">
@@ -125,7 +132,7 @@
     </div>
   </div>
 
-  <script src="ui.js"></script>
-  <script src="app.js"></script>
+  <script src="ui.js?v=3.8"></script>
+  <script src="app.js?v=3.8"></script>
 </body>
 </html>
