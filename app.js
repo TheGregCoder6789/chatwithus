@@ -105,10 +105,8 @@ function setupConn(conn) {
 async function openCamera() {
   if (!localStream) {
     try {
-      // Try video + audio first
       localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
     } catch (err) {
-      // If camera fails/missing, fall back to audio-only so call still works!
       localStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: true });
       pushLog(activeChat, { sys: true, text: `Camera unavailable (${err.name}), switched to voice-only.` });
     }
@@ -116,7 +114,31 @@ async function openCamera() {
   }
   $("video-stage").classList.remove("hidden");
   $("hangup-btn").classList.remove("hidden");
+  $("mic-btn").classList.remove("hidden");
+  $("cam-btn").classList.remove("hidden");
+  $("mic-btn").textContent = "🎤 Mute";
+  $("cam-btn").textContent = localStream.getVideoTracks().length ? "📷 Cam Off" : "📷 No Cam";
+  $("cam-btn").disabled = !localStream.getVideoTracks().length;
   $("call-status").textContent = "On FaceTime";
+}
+
+function toggleMic() {
+  const audioTracks = localStream?.getAudioTracks() || [];
+  if (!audioTracks.length) return;
+  const enabled = !audioTracks[0].enabled;
+  audioTracks.forEach((t) => t.enabled = enabled);
+  $("mic-btn").textContent = enabled ? "🎤 Mute" : "🔇 Unmute";
+  $("mic-btn").className = enabled ? "btn-sm btn-yellow" : "btn-sm btn-red";
+  $("my-vid-label").textContent = enabled ? "You" : "You (Muted)";
+}
+
+function toggleCam() {
+  const videoTracks = localStream?.getVideoTracks() || [];
+  if (!videoTracks.length) return;
+  const enabled = !videoTracks[0].enabled;
+  videoTracks.forEach((t) => t.enabled = enabled);
+  $("cam-btn").textContent = enabled ? "📷 Cam Off" : "🚫 Cam On";
+  $("cam-btn").className = enabled ? "btn-sm btn-yellow" : "btn-sm btn-red";
 }
 
 async function callCurrentChat() {
@@ -126,7 +148,7 @@ async function callCurrentChat() {
     await openCamera();
     targets.forEach((tag) => { pushLog(activeChat, { sys: true, text: `📹 Calling ${tag}...` }); setupCall(peer.call(toId(tag), localStream)); });
   } catch (err) {
-    alert(`Media Error (${err.name}): ${err.message}\n\nTip: Click the tune/lock icon to the left of the website URL in your browser bar and set Camera & Microphone to Allow.`);
+    alert(`Media Error (${err.name}): ${err.message}\n\nTip: Click the tune/lock icon to the left of the website URL and set Camera & Microphone to Allow.`);
   }
 }
 
@@ -157,6 +179,9 @@ function endCall() {
   localStream = null;
   $("video-stage").classList.add("hidden");
   $("hangup-btn").classList.add("hidden");
+  $("mic-btn").classList.add("hidden");
+  $("cam-btn").classList.add("hidden");
+  $("my-vid-label").textContent = "You";
   $("call-status").textContent = "Ready";
 }
 
