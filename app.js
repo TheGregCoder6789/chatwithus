@@ -68,12 +68,12 @@ function startSession(tag) {
   peer.on("error", (e) => { $("start-btn").disabled = false; $("status-msg").textContent = "Error: " + e.type; });
   peer.on("connection", setupConn);
   peer.on("call", async (call) => {
-    if (!confirm(`📹 Incoming FaceTime from ${toTag(call.peer)}. Answer with camera?`)) return call.close();
+    if (!confirm(`📹 Incoming FaceTime from ${toTag(call.peer)}. Answer?`)) return call.close();
     try {
       await openCamera();
       call.answer(localStream);
       setupCall(call);
-    } catch (e) { alert("Camera/mic permission blocked!"); }
+    } catch (e) { alert("Error: " + e.name + " - " + e.message); }
   });
 }
 
@@ -104,7 +104,14 @@ function setupConn(conn) {
 
 async function openCamera() {
   if (!localStream) {
-    localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    try {
+      // Try video + audio first
+      localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    } catch (err) {
+      // If camera fails/missing, fall back to audio-only so call still works!
+      localStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: true });
+      pushLog(activeChat, { sys: true, text: `Camera unavailable (${err.name}), switched to voice-only.` });
+    }
     $("my-video").srcObject = localStream;
   }
   $("video-stage").classList.remove("hidden");
@@ -118,7 +125,9 @@ async function callCurrentChat() {
   try {
     await openCamera();
     targets.forEach((tag) => { pushLog(activeChat, { sys: true, text: `📹 Calling ${tag}...` }); setupCall(peer.call(toId(tag), localStream)); });
-  } catch (err) { alert("Camera or microphone blocked!"); }
+  } catch (err) {
+    alert(`Media Error (${err.name}): ${err.message}\n\nTip: Click the tune/lock icon to the left of the website URL in your browser bar and set Camera & Microphone to Allow.`);
+  }
 }
 
 function setupCall(call) {
