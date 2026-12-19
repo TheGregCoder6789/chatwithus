@@ -88,7 +88,9 @@ function connectToFriend(target) {
 
 function setupConn(conn) {
   const tag = toTag(conn.peer);
+  if (connections[tag]?.open) return;
   conn.on("open", () => {
+    if (connections[tag]?.open) return;
     connections[tag] = conn;
     if (!chatLogs[tag]) chatLogs[tag] = [];
     if (!contacts.includes(tag)) { contacts.push(tag); localStorage.setItem("cwu_contacts", JSON.stringify(contacts)); renderContacts(); }
@@ -112,33 +114,33 @@ async function openCamera() {
     }
     $("my-video").srcObject = localStream;
   }
-  $("video-stage").classList.remove("hidden");
-  $("hangup-btn").classList.remove("hidden");
-  $("mic-btn").classList.remove("hidden");
-  $("cam-btn").classList.remove("hidden");
-  $("mic-btn").textContent = "🎤 Mute";
-  $("cam-btn").textContent = localStream.getVideoTracks().length ? "📷 Cam Off" : "📷 No Cam";
-  $("cam-btn").disabled = !localStream.getVideoTracks().length;
+  $("video-box").classList.remove("hidden");
+  $("mic-btn").textContent = "🎤 Mute Mic";
+  $("mic-btn").className = "btn-sm btn-yellow";
+  const hasVid = localStream.getVideoTracks().length > 0;
+  $("cam-btn").textContent = hasVid ? "📷 Turn Off Cam" : "📷 No Cam";
+  $("cam-btn").className = "btn-sm btn-yellow";
+  $("cam-btn").disabled = !hasVid;
   $("call-status").textContent = "On FaceTime";
 }
 
 function toggleMic() {
-  const audioTracks = localStream?.getAudioTracks() || [];
-  if (!audioTracks.length) return;
-  const enabled = !audioTracks[0].enabled;
-  audioTracks.forEach((t) => t.enabled = enabled);
-  $("mic-btn").textContent = enabled ? "🎤 Mute" : "🔇 Unmute";
-  $("mic-btn").className = enabled ? "btn-sm btn-yellow" : "btn-sm btn-red";
-  $("my-vid-label").textContent = enabled ? "You" : "You (Muted)";
+  const tracks = localStream?.getAudioTracks() || [];
+  if (!tracks.length) return;
+  const on = !tracks[0].enabled;
+  tracks.forEach((t) => t.enabled = on);
+  $("mic-btn").textContent = on ? "🎤 Mute Mic" : "🔇 Unmute Mic";
+  $("mic-btn").className = on ? "btn-sm btn-yellow" : "btn-sm btn-red";
+  $("my-vid-label").textContent = on ? "You" : "You (Muted)";
 }
 
 function toggleCam() {
-  const videoTracks = localStream?.getVideoTracks() || [];
-  if (!videoTracks.length) return;
-  const enabled = !videoTracks[0].enabled;
-  videoTracks.forEach((t) => t.enabled = enabled);
-  $("cam-btn").textContent = enabled ? "📷 Cam Off" : "🚫 Cam On";
-  $("cam-btn").className = enabled ? "btn-sm btn-yellow" : "btn-sm btn-red";
+  const tracks = localStream?.getVideoTracks() || [];
+  if (!tracks.length) return;
+  const on = !tracks[0].enabled;
+  tracks.forEach((t) => t.enabled = on);
+  $("cam-btn").textContent = on ? "📷 Turn Off Cam" : "🚫 Turn On Cam";
+  $("cam-btn").className = on ? "btn-sm btn-yellow" : "btn-sm btn-red";
 }
 
 async function callCurrentChat() {
@@ -148,7 +150,7 @@ async function callCurrentChat() {
     await openCamera();
     targets.forEach((tag) => { pushLog(activeChat, { sys: true, text: `📹 Calling ${tag}...` }); setupCall(peer.call(toId(tag), localStream)); });
   } catch (err) {
-    alert(`Media Error (${err.name}): ${err.message}\n\nTip: Click the tune/lock icon to the left of the website URL and set Camera & Microphone to Allow.`);
+    alert(`Media Error (${err.name}): ${err.message}`);
   }
 }
 
@@ -162,8 +164,8 @@ function setupCall(call) {
       wrap.innerHTML = `<video autoplay playsinline></video><span class="vid-label">${tag}</span>`;
       wrap.querySelector("video").srcObject = stream;
       $("video-stage").appendChild(wrap);
+      pushLog(activeChat, { sys: true, text: `📹 FaceTime connected with ${tag}!` });
     }
-    pushLog(activeChat, { sys: true, text: `📹 FaceTime connected with ${tag}!` });
   });
   call.on("close", () => {
     delete activeCalls[tag];
@@ -177,10 +179,7 @@ function endCall() {
   for (const k in activeCalls) delete activeCalls[k];
   localStream?.getTracks().forEach((t) => t.stop());
   localStream = null;
-  $("video-stage").classList.add("hidden");
-  $("hangup-btn").classList.add("hidden");
-  $("mic-btn").classList.add("hidden");
-  $("cam-btn").classList.add("hidden");
+  $("video-box").classList.add("hidden");
   $("my-vid-label").textContent = "You";
   $("call-status").textContent = "Ready";
 }
