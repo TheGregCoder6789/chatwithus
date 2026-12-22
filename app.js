@@ -225,7 +225,7 @@ function toggleCam() {
 
 async function callCurrentChat() {
   const targets = activeChat === "group" ? Object.keys(connections).filter((t) => connections[t].open && !blocked.includes(t)) : new Array(activeChat);
-Use code with caution.
+
 if (!targets.length || (activeChat !== "group" && !connections[activeChat]?.open)) return alert("Connect with a friend first!");
 try { await openCamera(); targets.forEach((tag) => { pushLog(activeChat, { sys: true, text: 📹 Calling ${tag}... }); setupCall(peer.call(toId(tag), localStream)); }); }
 catch (err) { alert(Media Error (${err.name}): ${err.message}); }
