@@ -1,3 +1,4 @@
+let screenStream = null;
 const cdns = new Array(
   atob("aHR0cHM6Ly9jZG4uanNkZWxpdnIubmV0L25wbS9wZWVyanNAMC4wLjAvZGlzdC9wZWVyanMubWluLmpz").replace("0.0.0", "1.5.4"),
   atob("aHR0cHM6Ly9jZG5qcy5jbG91ZGZsYXJlLmNvbS9hamF4L2xpYnMvcGVlcmpzLzEuNS40L3BlZXJqcy5taW4uanM="),
@@ -48,12 +49,7 @@ function startSession(tag) {
   const stun2 = ["stun1.l", "google", "com:19302"].join(".");
   peer = new Peer(toId(tag), {
     debug: 2,
-    config: {
-      iceServers: [
-        { urls: "stun:" + stun1 },
-        { urls: "stun:" + stun2 }
-      ]
-    }
+    config: { iceServers: [{ urls: "stun:" + stun1 }, { urls: "stun:" + stun2 }] }
   });
   peer.on("open", () => {
     $("login-box").classList.add("hidden");
@@ -63,14 +59,19 @@ function startSession(tag) {
     pushLog("group", { sys: true, text: `Online as ${tag}!` });
     renderContacts(); renderBlocked(); renderMessagesList();
   });
-  peer.on("disconnected", () => {
-    $("call-status").textContent = "Disconnected - Tap Reconnect";
-    peer.reconnect();
-  });
+  peer.on("disconnected", () => { $("call-status").textContent = "Disconnected - Tap Reconnect"; peer.reconnect(); });
   peer.on("error", (e) => {
     $("start-btn").disabled = false;
-    pushLog("group", { sys: true, text: `⚠️ Network error: ${e.type}` });
-    $("status-msg").textContent = "Error: " + e.type;
+    if (e.type === "unavailable-id") {
+      const base = tag.split("#").at(0);
+      myTag = `${base}#${Math.floor(1000 + Math.random() * 9000)}`;
+      localStorage.setItem("cwu_tag", myTag);
+      startSession(myTag);
+    } else if (e.type === "peer-unavailable") {
+      pushLog("group", { sys: true, text: "❌ Friend is offline or tag was typed wrong." });
+    } else {
+      $("status-msg").textContent = "Error: " + e.type;
+    }
   });
   peer.on("connection", (conn) => blocked.includes(toTag(conn.peer)) ? conn.close() : setupConn(conn));
   peer.on("call", (call) => {
@@ -86,8 +87,7 @@ function startSession(tag) {
 
 async function acceptIncomingCall() {
   if (!pendingCall) return;
-  const call = pendingCall;
-  pendingCall = null;
+  const call = pendingCall; pendingCall = null;
   $("incoming-banner").classList.add("hidden");
   try { await openCamera(); call.answer(localStream); setupCall(call); }
   catch (e) { alert("Camera/Mic error: " + e.name + " - " + e.message); }
@@ -112,11 +112,6 @@ function connectToFriend(target) {
 function setupConn(conn) {
   const tag = toTag(conn.peer);
   if (blocked.includes(tag) || connections[tag]?.open) return conn.close();
-  conn.on("iceStateChanged", (state) => {
-    if (state === "failed" || state === "disconnected") {
-      pushLog("group", { sys: true, text: `⚠️ Connection to ${tag} ${state} (try same Wi-Fi).` });
-    }
-  });
   conn.on("open", () => {
     if (blocked.includes(tag) || connections[tag]?.open) return conn.close();
     connections[tag] = conn;
@@ -163,6 +158,56 @@ async function openCamera() {
   $("call-status").textContent = "On FaceTime";
 }
 
+function replaceOutgoingVideoTrack(newTrack) {
+  Object.values(activeCalls).forEach((call) => {
+    const sender = call.peerConnection?.getSenders().find((s) => s.track?.kind === "video");
+    if (sender && newTrack) sender.replaceTrack(newTrack);
+  });
+}
+
+async function toggleScreenShare() {
+  if (screenStream) return stopScreenShare();
+  try {
+    screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+    const screenTrack = screenStream.getVideoTracks().at(0);
+    replaceOutgoingVideoTrack(screenTrack);
+    $("my-video").srcObject = screenStream;
+    $("my-vid-label").textContent = "Your Screen";
+    $("share-btn").textContent = "🛑 Stop Sharing";
+    $("share-btn").className = "btn-sm btn-red";
+    screenTrack.onended = () => stopScreenShare();
+  } catch (err) {
+    pushLog(activeChat, { sys: true, text: "Screen share cancelled." });
+  }
+}
+
+function stopScreenShare() {
+  if (!screenStream) return;
+  screenStream.getTracks().forEach((t) => t.stop());
+  screenStream = null;
+  const camTrack = localStream?.getVideoTracks().at(0);
+  if (camTrack) replaceOutgoingVideoTrack(camTrack);
+  $("my-video").srcObject = localStream;
+  $("my-vid-label").textContent = "You";
+  $("share-btn").textContent = "🖥️ Share Screen";
+  $("share-btn").className = "btn-sm";
+}
+
+async function toggleMiniWindow() {
+  try {
+    if (document.pictureInPictureElement) {
+      await document.exitPictureInPicture();
+      return;
+    }
+    const remoteVid = document.querySelector("#video-stage .vid-wrap:not(:first-child) video");
+    const targetVid = remoteVid || $("my-video");
+    if (!targetVid || !targetVid.srcObject) return alert("Start a FaceTime call first!");
+    await targetVid.requestPictureInPicture();
+  } catch (err) {
+    alert("Mini Window not supported on this browser: " + err.message);
+  }
+}
+
 function toggleMic() {
   const t = localStream ? localStream.getAudioTracks() : new Array();
   if (!t.length) return;
@@ -180,45 +225,46 @@ function toggleCam() {
 
 async function callCurrentChat() {
   const targets = activeChat === "group" ? Object.keys(connections).filter((t) => connections[t].open && !blocked.includes(t)) : new Array(activeChat);
-  if (!targets.length || (activeChat !== "group" && !connections[activeChat]?.open)) return alert("Connect with a friend first!");
-  try { await openCamera(); targets.forEach((tag) => { pushLog(activeChat, { sys: true, text: `📹 Calling ${tag}...` }); setupCall(peer.call(toId(tag), localStream)); }); }
-  catch (err) { alert(`Media Error (${err.name}): ${err.message}`); }
+Use code with caution.
+if (!targets.length || (activeChat !== "group" && !connections[activeChat]?.open)) return alert("Connect with a friend first!");
+try { await openCamera(); targets.forEach((tag) => { pushLog(activeChat, { sys: true, text: 📹 Calling ${tag}... }); setupCall(peer.call(toId(tag), localStream)); }); }
+catch (err) { alert(Media Error (${err.name}): ${err.message}); }
 }
-
 function setupCall(call) {
-  const tag = toTag(call.peer);
-  if (blocked.includes(tag)) return call.close();
-  activeCalls[tag] = call;
-  call.on("stream", (stream) => {
-    if (!$("vid-" + tag)) {
-      const wrap = document.createElement("div"); wrap.className = "vid-wrap"; wrap.id = "vid-" + tag;
-      wrap.innerHTML = `<video autoplay playsinline></video><span class="vid-label">${tag}</span>`;
-      wrap.querySelector("video").srcObject = stream; $("video-stage").appendChild(wrap);
-      pushLog(activeChat, { sys: true, text: `📹 FaceTime connected with ${tag}!` });
-    }
-  });
-  call.on("close", () => { delete activeCalls[tag]; $("vid-" + tag)?.remove(); if (!Object.keys(activeCalls).length) endCall(); });
+const tag = toTag(call.peer);
+if (blocked.includes(tag)) return call.close();
+activeCalls[tag] = call;
+call.on("stream", (stream) => {
+if (!$("vid-" + tag)) {
+const wrap = document.createElement("div"); wrap.className = "vid-wrap"; wrap.id = "vid-" + tag;
+wrap.innerHTML = <video autoplay playsinline></video><span class="vid-label">${tag}</span>;
+wrap.querySelector("video").srcObject = stream; $("video-stage").appendChild(wrap);
+pushLog(activeChat, { sys: true, text: 📹 FaceTime connected with ${tag}! });
 }
-
+});
+call.on("close", () => { delete activeCalls[tag]; $("vid-" + tag)?.remove(); if (!Object.keys(activeCalls).length) endCall(); });
+}
 function endCall() {
-  Object.values(activeCalls).forEach((c) => c.close());
-  for (const k in activeCalls) delete activeCalls[k];
-  localStream?.getTracks().forEach((t) => t.stop()); localStream = null;
-  $("video-box").classList.add("hidden"); $("my-vid-label").textContent = "You"; $("call-status").textContent = "Ready";
+if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
+if (screenStream) { screenStream.getTracks().forEach((t) => t.stop()); screenStream = null; }
+Object.values(activeCalls).forEach((c) => c.close());
+for (const k in activeCalls) delete activeCalls[k];
+localStream?.getTracks().forEach((t) => t.stop()); localStream = null;
+$("video-box").classList.add("hidden"); $("my-vid-label").textContent = "You"; $("call-status").textContent = "Ready";
+$("share-btn").textContent = "🖥️ Share Screen"; $("share-btn").className = "btn-sm";
 }
-
 $("chat-form").onsubmit = (e) => {
-  e.preventDefault();
-  const text = $("text").value.trim(); if (!text) return;
-  if (activeChat === "group") {
-    const active = Object.values(connections).filter((c) => c.open && !blocked.includes(toTag(c.peer)));
-    if (!active.length) return pushLog("group", { sys: true, text: "Add a friend first!" });
-    active.forEach((c) => c.send({ type: "group-chat", name: myTag, text }));
-    pushLog("group", { sender: myTag, text });
-  } else {
-    if (!connections[activeChat]?.open) return pushLog(activeChat, { sys: true, text: "Friend is offline." });
-    connections[activeChat].send({ type: "dm-chat", name: myTag, text });
-    pushLog(activeChat, { sender: myTag, text });
-  }
-  $("text").value = "";
+e.preventDefault();
+const text = $("text").value.trim(); if (!text) return;
+if (activeChat === "group") {
+const active = Object.values(connections).filter((c) => c.open && !blocked.includes(toTag(c.peer)));
+if (!active.length) return pushLog("group", { sys: true, text: "Add a friend first!" });
+active.forEach((c) => c.send({ type: "group-chat", name: myTag, text }));
+pushLog("group", { sender: myTag, text });
+} else {
+if (!connections[activeChat]?.open) return pushLog(activeChat, { sys: true, text: "Friend is offline." });
+connections[activeChat].send({ type: "dm-chat", name: myTag, text });
+pushLog(activeChat, { sender: myTag, text });
+}
+$("text").value = "";
 };
