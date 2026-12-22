@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ChatWithUs - Beta version 4.7</title>
+  <title>ChatWithUs - Beta version 4.8</title>
   <link rel="manifest" href="" />
   <style>
     body { font-family: sans-serif; max-width: 780px; margin: 20px auto; padding: 10px; background: #1e1e2e; color: #cdd6f4; }
@@ -16,7 +16,7 @@
     #video-box { background: #11111b; padding: 8px; border-radius: 10px; margin-bottom: 8px; border: 1px solid #45475a; }
     #video-box.hidden, #incoming-banner.hidden, .hidden { display: none; }
     #video-stage { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
-    .call-controls { display: flex; justify-content: center; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid #313244; }
+    .call-controls { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid #313244; }
     .vid-wrap { position: relative; background: #181825; border-radius: 8px; overflow: hidden; aspect-ratio: 4/3; }
     .vid-wrap video { width: 100%; height: 100%; object-fit: cover; display: block; }
     .vid-label { position: absolute; bottom: 6px; left: 6px; background: rgba(17,17,27,0.75); padding: 2px 6px; border-radius: 4px; font-size: 0.75em; }
@@ -43,7 +43,7 @@
 <body>
   <div class="header">
     <h2 style="margin:0">ChatWithUs</h2>
-    <span class="badge">Beta version 4.7</span>
+    <span class="badge">Beta version 4.8</span>
   </div>
 
   <div id="login-box" class="box">
@@ -122,6 +122,8 @@
           <div class="call-controls">
             <button id="mic-btn" class="btn-sm btn-yellow" onclick="toggleMic()">🎤 Mute Mic</button>
             <button id="cam-btn" class="btn-sm btn-yellow" onclick="toggleCam()">📷 Turn Off Cam</button>
+            <button id="share-btn" class="btn-sm" onclick="toggleScreenShare()">🖥️ Share Screen</button>
+            <button id="pip-btn" class="btn-sm" onclick="toggleMiniWindow()">🖼️ Mini Window</button>
             <button class="btn-sm btn-red" onclick="endCall()">End FaceTime</button>
           </div>
         </div>
@@ -135,47 +137,27 @@
     </div>
   </div>
 
-  <script src="ui.js?v=4.7"></script>
-  <script src="app.js?v=4.7"></script>
+  <script src="ui.js?v=4.8"></script>
+  <script src="app.js?v=4.8"></script>
   <script>
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
-
     const c = document.createElement("canvas");
     c.width = 512; c.height = 512;
     const ctx = c.getContext("2d");
-    ctx.fillStyle = "#89b4fa";
-    ctx.fillRect(0, 0, 512, 512);
-    ctx.font = "340px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#89b4fa"; ctx.fillRect(0, 0, 512, 512);
+    ctx.font = "340px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText("🙂", 256, 275);
-
     const dynamicManifest = {
-      name: "ChatWithUs",
-      short_name: "ChatWithUs",
-      start_url: location.href,
-      display: "standalone",
-      background_color: "#1e1e2e",
-      theme_color: "#1e1e2e",
+      name: "ChatWithUs", short_name: "ChatWithUs", start_url: location.href, display: "standalone",
+      background_color: "#1e1e2e", theme_color: "#1e1e2e",
       icons: [{ src: c.toDataURL("image/png"), sizes: "512x512", type: "image/png" }]
     };
-    const blob = new Blob([JSON.stringify(dynamicManifest)], { type: "application/json" });
-    document.querySelector('link[rel="manifest"]').href = URL.createObjectURL(blob);
-
+    document.querySelector('link[rel="manifest"]').href = URL.createObjectURL(new Blob([JSON.stringify(dynamicManifest)], { type: "application/json" }));
     let deferredPrompt = null;
-    window.addEventListener("beforeinstallprompt", (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
-    });
-
+    window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredPrompt = e; });
     async function installPWA() {
-      if (deferredPrompt) {
-        deferredPrompt.prompt();
-        await deferredPrompt.userChoice;
-        deferredPrompt = null;
-      } else {
-        alert("Click the 3 dots (⋮) at the top-right of Chrome -> 'Cast, save, and share' -> 'Install page as app...'");
-      }
+      if (deferredPrompt) { deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; }
+      else { alert("Click the 3 dots (⋮) at the top-right of Chrome -> 'Cast, save, and share' -> 'Install page as app...'"); }
     }
   </script>
 </body>
