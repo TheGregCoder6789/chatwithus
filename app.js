@@ -246,7 +246,7 @@ if (!$("vid-" + tag)) {
 const wrap = document.createElement("div"); wrap.className = "vid-wrap"; wrap.id = "vid-" + tag;
 wrap.innerHTML = "<video autoplay playsinline></video><span class='vid-label'>${tag}</span>";
 wrap.querySelector("video").srcObject = stream; $("video-stage").appendChild(wrap);
-pushLog(activeChat, { sys: true, text: 📹 FaceTime connected with ${tag}! });
+pushLog(activeChat, { sys: true, text: '📹 FaceTime connected with ${tag}!' });
 }
 });
 call.on("close", () => { delete activeCalls[tag]; $("vid-" + tag)?.remove(); if (!Object.keys(activeCalls).length) endCall(); });
